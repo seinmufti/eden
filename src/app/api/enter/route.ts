@@ -5,7 +5,11 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
-/** Vercel sets this header itself, so visitors cannot spoof it there. */
+/**
+ * Vercel sets this header itself, so visitors cannot spoof it there.
+ * TODO before address bans go live: Eden is reached through the Nordlys site, so
+ * confirm this is the visitor's address and not one shared by everybody.
+ */
 function hashAddress(request: Request) {
   const address = request.headers.get("x-forwarded-for")?.split(",")[0].trim();
   if (!address) return null;

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { BASE_PATH } from "@/lib/base-path";
 import { cleanNickname, NICKNAME_MAX } from "@/lib/nickname";
 import { createClient } from "@/lib/supabase/client";
 import { Turnstile } from "./Turnstile";
@@ -33,7 +34,7 @@ export function EntryForm({ signedIn }: { signedIn: boolean }) {
       }
       setNeedsCheck(false);
     }
-    const response = await fetch("/api/enter", {
+    const response = await fetch(`${BASE_PATH}/api/enter`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nickname, ageConfirmed }),

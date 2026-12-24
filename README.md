@@ -13,6 +13,10 @@ Built with Next.js, Supabase (data, sign-in, live text) and LiveKit (voice).
 5. Copy `.env.example` to `.env.local` and fill it in.
 6. `npm run dev`, then open http://localhost:3000
 
+## Hosting
+
+Eden is served at nordlyssolutions.com/eden. It is its own Vercel project, built with the base path `/eden`, and the `nordlys` repo passes that path to it (`src/data/hosted-routes.ts` and `src/proxy.ts` there). Locally it runs at the root.
+
 ## Checks
 
 - `npm test` runs the migrations and access rules against a temporary local Postgres. No Supabase project needed.

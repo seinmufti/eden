@@ -1,7 +1,19 @@
 import type { NextConfig } from "next";
 
+// Deployed, Eden lives at nordlyssolutions.com/eden: the Nordlys site passes that
+// path to this app. Locally it stays at the root. Set EDEN_BASE_PATH to override.
+const BASE_PATH = process.env.EDEN_BASE_PATH ?? (process.env.VERCEL ? "/eden" : "");
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  basePath: BASE_PATH,
+  // For the addresses Next.js doesn't prefix itself: fetch calls and cookies.
+  env: { NEXT_PUBLIC_BASE_PATH: BASE_PATH },
+  async redirects() {
+    // The deployment's own bare address opens the app too.
+    return BASE_PATH
+      ? [{ source: "/", destination: BASE_PATH, permanent: false, basePath: false as const }]
+      : [];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
