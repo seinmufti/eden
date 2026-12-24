@@ -44,6 +44,7 @@ export async function say(page: Page, text: string) {
 
 export async function lookForText(page: Page) {
   await page.goto("/meet");
+  if (process.env.LIVEKIT_URL) await page.getByText("Text", { exact: true }).click();
   await page.getByRole("button", { name: "Find someone" }).click();
 }
 

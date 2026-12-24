@@ -1,0 +1,77 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "./people";
+
+// Real calls through LiveKit, with Chrome's beeping fake microphone. Uses a
+// little of the free minutes. Runs only when the keys are in .env.local.
+test.skip(!process.env.LIVEKIT_URL, "LiveKit is not set up");
+
+const voice = (page: Page) => page.getByRole("region", { name: "Voice" });
+
+/** The loudest sound arriving from other people over a few seconds. */
+const loudness = (page: Page) =>
+  page.evaluate(async () => {
+    const context = new AudioContext();
+    await context.resume();
+    const meters = [...document.querySelectorAll("audio")].map((element) => {
+      const meter = context.createAnalyser();
+      context.createMediaStreamSource(element.srcObject as MediaStream).connect(meter);
+      return { meter, element };
+    });
+    let peak = 0;
+    for (let i = 0; i < 60; i++) {
+      for (const { meter, element } of meters) {
+        const samples = new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(samples);
+        if (!element.muted && element.volume > 0) peak = Math.max(peak, ...samples.map(Math.abs));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await context.close();
+    return peak;
+  });
+
+test("a topic room: listen first, then speak, mute, block and leave", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) {
+    await page.getByRole("link", { name: /Now Playing/ }).click();
+    await page.getByRole("button", { name: "Join voice" }).click();
+    await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
+  }
+  await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
+  expect(await loudness(ash)).toBe(0);
+
+  await birch.getByRole("button", { name: "Turn on mic" }).click();
+  // A beep isn't speech, so LiveKit doesn't always call it "speaking".
+  await expect(voice(ash).getByRole("button", { name: /Birch.*(speaking|mic on)/ })).toBeVisible();
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+
+  await birch.getByRole("button", { name: "Mute", exact: true }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
+  await birch.getByRole("button", { name: "Turn on mic" }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*(speaking|mic on)/ })).toBeVisible();
+
+  await voice(ash).getByRole("button", { name: /Birch/ }).click();
+  await ash.getByRole("button", { name: "Block", exact: true }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*blocked/ })).toBeVisible();
+  expect(await loudness(ash)).toBe(0);
+
+  await birch.getByRole("button", { name: "Leave voice" }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch/ })).toHaveCount(0);
+});
+
+test("a voice match connects by itself and hangs up on Next", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) {
+    await page.goto("/meet");
+    await page.getByText("Voice", { exact: true }).click();
+    await page.getByRole("button", { name: "Find someone" }).click();
+  }
+  for (const page of [ash, birch]) {
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+    await expect.poll(() => loudness(page)).toBeGreaterThan(0.01);
+  }
+  await ash.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(birch.getByText("This conversation has ended.")).toBeVisible();
+  await expect(voice(birch)).toHaveCount(0);
+  await expect.poll(() => birch.locator("audio").count()).toBe(0);
+});

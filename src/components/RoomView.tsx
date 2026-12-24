@@ -88,7 +88,7 @@ export function RoomView({
           {(kind === "public" || (voice && !ended)) && (
             <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto border-b border-edge p-4 lg:max-h-none lg:w-72 lg:border-b-0 lg:border-l">
               {voice && !ended && (
-                <VoicePanel roomId={roomId} me={me} direct={kind === "match"} hidden={blocked} onPerson={setPerson} />
+                <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
               {kind === "public" && (
                 <section aria-label="People here">

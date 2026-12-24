@@ -21,12 +21,15 @@ export function VoicePanel({
   roomId,
   me,
   direct,
+  ready,
   hidden,
   onPerson,
 }: {
   roomId: string;
   me: string;
   direct: boolean;
+  /** False until Eden has let us into the room, which voice depends on. */
+  ready: boolean;
   hidden: ReadonlySet<string>;
   onPerson: (person: Person) => void;
 }) {
@@ -79,7 +82,7 @@ export function VoicePanel({
       setState("connecting");
       let next: Room | null = null;
       try {
-        const [{ Room, RoomEvent, Track }, response] = await Promise.all([
+        const [{ Room, RoomEvent, Track, setLogLevel }, response] = await Promise.all([
           import("livekit-client"),
           fetch(`${BASE_PATH}/api/voice-token`, {
             method: "POST",
@@ -96,6 +99,7 @@ export function VoicePanel({
           return;
         }
 
+        setLogLevel("warn");
         const live = new Room({
           audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
@@ -174,7 +178,7 @@ export function VoicePanel({
       <div ref={audio} hidden />
       <div className="flex flex-wrap items-center gap-2">
         {state === "off" && (
-          <button className={strong} onClick={() => join(direct)}>
+          <button className={`${strong} disabled:opacity-60`} disabled={!ready} onClick={() => join(direct)}>
             {direct ? "Reconnect voice" : "Join voice"}
           </button>
         )}
