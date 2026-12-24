@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
+import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
-import { leaveOnClose } from "@/lib/leave";
-import { createClient } from "@/lib/supabase/client";
 import type { MatchMode } from "@/lib/types";
-import { useMyChannel } from "@/lib/useMyChannel";
 import { RoomView } from "./RoomView";
 
 const POLL_MS = 3000;
@@ -18,21 +16,20 @@ const quiet = "h-12 rounded-lg border border-edge px-5 font-semibold hover:bg-ed
 
 type Stage = { at: "start" } | { at: "waiting" } | { at: "matched"; room: string };
 
-export function Meet({ me }: { me: string }) {
+export function Meet({ me, voice }: { me: string; voice: boolean }) {
   const [stage, setStage] = useState<Stage>({ at: "start" });
-  const [mode, setMode] = useState<MatchMode>("voice");
+  const [mode, setMode] = useState<MatchMode>(voice ? "voice" : "text");
   const [interests, setInterests] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [matchedSignals, setMatchedSignals] = useState(0);
 
   const look = useEffectEvent(async (stopped: () => boolean) => {
-    const { data, error } = await createClient().rpc("find_match", {
-      p_mode: mode,
-      p_interests: interests.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, MAX_INTERESTS),
+    const { data, error } = await call<string | null>("find_match", {
+      mode,
+      interests: interests.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, MAX_INTERESTS),
     });
     if (stopped()) return;
-    if (error?.message === "not_active") location.assign(BASE_PATH || "/");
+    if (error === "not_active") location.assign(BASE_PATH || "/");
     else if (data) {
       setError(null);
       setStage({ at: "matched", room: data });
@@ -46,21 +43,18 @@ export function Meet({ me }: { me: string }) {
     const check = () => void look(() => stopped);
     check();
     const timer = setInterval(check, POLL_MS);
-    const stopListening = leaveOnClose({ waiting: true });
+    const stopListening = callOnClose("stop_matching");
     return () => {
       stopped = true;
       clearInterval(timer);
       stopListening();
     };
-  }, [waiting, matchedSignals]);
-
-  // Told at once when someone picks us, even if this tab's timers are slowed.
-  useMyChannel(me, () => setMatchedSignals((count) => count + 1));
+  }, [waiting]);
 
   // Going to another page inside Eden also has to stop the search or the match.
   const abandon = useEffectEvent(() => {
-    if (stage.at === "waiting") void createClient().rpc("stop_matching").then();
-    if (stage.at === "matched") void createClient().rpc("leave_room", { p_room: stage.room }).then();
+    if (stage.at === "waiting") void call("stop_matching");
+    if (stage.at === "matched") void call("leave_room", { room: stage.room });
   });
   useEffect(() => () => abandon(), []);
 
@@ -84,7 +78,7 @@ export function Meet({ me }: { me: string }) {
 
   async function finish(room: string, then: Stage) {
     setBusy(true);
-    const { error } = await createClient().rpc("leave_room", { p_room: room });
+    const { error } = await call("leave_room", { room });
     setBusy(false);
     if (error) return setError(explain(error));
     setError(null);
@@ -93,9 +87,7 @@ export function Meet({ me }: { me: string }) {
 
   async function cancel() {
     setStage({ at: "start" });
-    const supabase = createClient();
-    const { data: room } = await supabase.rpc("stop_matching");
-    if (room) await supabase.rpc("leave_room", { p_room: room });
+    await call("stop_matching");
   }
 
   if (stage.at === "matched") {
@@ -165,7 +157,7 @@ export function Meet({ me }: { me: string }) {
             <h1 className="font-display text-4xl font-semibold">Meet someone</h1>
             <p className="text-lg text-mist">You&apos;ll be paired with one stranger. Press Next whenever you like.</p>
           </div>
-          <fieldset className="grid grid-cols-2 gap-3">
+          {voice && (<fieldset className="grid grid-cols-2 gap-3">
             <legend className="mb-2 font-medium">How do you want to talk?</legend>
             {(["voice", "text"] as const).map((option) => (
               <label
@@ -182,7 +174,7 @@ export function Meet({ me }: { me: string }) {
                 {option === "voice" ? "Voice" : "Text"}
               </label>
             ))}
-          </fieldset>
+          </fieldset>)}
           <label className="flex flex-col gap-2">
             <span className="font-medium">Interests (optional)</span>
             <span className="text-mist">Up to five, separated by commas. People who share one are matched first.</span>

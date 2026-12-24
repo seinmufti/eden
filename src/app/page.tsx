@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { BlockedPeople } from "@/components/BlockedPeople";
 import { EntryForm } from "@/components/EntryForm";
+import { callAs } from "@/lib/db";
 import { missingEnv } from "@/lib/env";
-import type { Person } from "@/lib/types";
+import type { Person, RoomSummary } from "@/lib/types";
 import { getVisitor } from "@/lib/visitor";
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
@@ -47,7 +48,8 @@ async function HomeContent() {
     );
   }
 
-  const { supabase, id, status } = await getVisitor();
+  const visitor = await getVisitor();
+  const status = visitor?.status;
 
   if (status?.ban) {
     const until = status.ban.expires_at;
@@ -63,29 +65,27 @@ async function HomeContent() {
     );
   }
 
-  if (!status) {
+  if (!visitor || !status) {
     return (
       <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-6 py-16 md:grid-cols-2 md:gap-20">
         <div className="flex flex-col gap-5">
           <h1 className="font-display text-7xl font-semibold tracking-tight md:text-8xl">Eden</h1>
           <p className="max-w-sm text-xl text-mist">
-            Meet someone new. Drop into a room or get paired with a stranger, by voice or text.
+            Meet someone new. Drop into a room or get paired with a stranger.
           </p>
         </div>
         <div className="rounded-2xl bg-bed p-6 sm:p-8">
-          <EntryForm signedIn={id !== null} />
+          <EntryForm />
         </div>
       </main>
     );
   }
 
-  const [{ data, error }, { data: blocks }] = await Promise.all([
-    supabase.rpc("list_rooms"),
-    supabase.rpc("my_blocks"),
+  const [rooms, blocked] = await Promise.all([
+    callAs<RoomSummary[]>(visitor.id, "list_rooms"),
+    callAs<Person[]>(visitor.id, "my_blocks"),
   ]);
-  if (error) throw new Error(`Loading rooms failed: ${error.message}`);
-  const rooms = data as { id: string; name: string; topic: string | null; people: number }[];
-  const blocked = (blocks ?? []) as Person[];
+  after(() => callAs(null, "clean_up_if_due"));
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-12 px-6 py-12">

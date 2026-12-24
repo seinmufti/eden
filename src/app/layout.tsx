@@ -7,7 +7,7 @@ const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: [
 
 export const metadata: Metadata = {
   title: "Eden",
-  description: "Meet strangers by voice and text.",
+  description: "Meet someone new. Rooms and random one-to-one chats.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

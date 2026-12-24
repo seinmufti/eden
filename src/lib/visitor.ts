@@ -1,26 +1,23 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { createClient } from "./supabase/server";
-import type { Status } from "./types";
+import { callAs } from "./db";
 import { missingEnv } from "./env";
+import { readSession } from "./session";
+import type { Status } from "./types";
 
-/** Who is visiting. `status` is null until they have entered. */
+/** Who is visiting, or null if they haven't entered. */
 export async function getVisitor() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const id = data?.claims.sub ?? null;
-  if (!id) return { supabase, id, status: null };
-  const { data: status, error } = await supabase.rpc("my_status");
-  if (error) throw new Error(`my_status failed: ${error.message}`);
-  return { supabase, id, status: status as Status | null };
+  const id = await readSession();
+  const status = id && (await callAs<Status | null>(id, "my_status"));
+  return id && status ? { id, status } : null;
 }
 
 /** For pages past the entrance: sends everyone else to the front page. */
 export async function requireVisitor() {
   await connection(); // Never decide this at build time.
   if (missingEnv().length) redirect("/");
-  const { supabase, id, status } = await getVisitor();
-  if (!id || !status || status.ban) redirect("/");
-  return { supabase, id, status };
+  const visitor = await getVisitor();
+  if (!visitor || visitor.status.ban) redirect("/");
+  return visitor;
 }

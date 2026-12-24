@@ -48,10 +48,13 @@ test("blocking hides someone in a room and can be undone", async ({ guest }) => 
   await expect(ash.getByText("Blocked people")).toHaveCount(0);
 });
 
-test("voice explains itself when it isn't set up", async ({ guest }) => {
+test("voice stays out of sight until it is set up", async ({ guest }) => {
   test.skip(Boolean(process.env.LIVEKIT_URL), "LiveKit is set up");
   const ash = await guest("Ash");
   await ash.getByRole("link", { name: /Big Questions/ }).click();
-  await ash.getByRole("button", { name: "Join voice" }).click();
-  await expect(ash.getByText("Voice isn't set up yet.")).toBeVisible();
+  await expect(ash.getByText("Just you here")).toBeVisible();
+  await expect(ash.getByRole("button", { name: "Join voice" })).toHaveCount(0);
+  await ash.goto("/meet");
+  await expect(ash.getByRole("button", { name: "Find someone" })).toBeVisible();
+  await expect(ash.getByText("Voice", { exact: true })).toHaveCount(0);
 });

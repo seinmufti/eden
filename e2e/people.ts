@@ -2,8 +2,7 @@ import { expect, test as base, type BrowserContext, type Page } from "@playwrigh
 import { Client } from "pg";
 
 export async function sql(query: string, params: unknown[] = []) {
-  const url = await (await fetch("http://127.0.0.1:54331/local/database-url")).json();
-  const client = new Client({ connectionString: url });
+  const client = new Client("postgresql://postgres:postgres@localhost:54331/postgres");
   await client.connect();
   try {
     return (await client.query(query, params)).rows;
@@ -45,7 +44,6 @@ export async function say(page: Page, text: string) {
 
 export async function lookForText(page: Page) {
   await page.goto("/meet");
-  await page.getByText("Text", { exact: true }).click();
   await page.getByRole("button", { name: "Find someone" }).click();
 }
 

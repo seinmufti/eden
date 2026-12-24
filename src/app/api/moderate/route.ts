@@ -1,7 +1,8 @@
+import { callAs, raisedCode } from "@/lib/db";
 import { missingEnv } from "@/lib/env";
 import { explain } from "@/lib/errors";
 import { removeFromVoice } from "@/lib/livekit";
-import { createClient } from "@/lib/supabase/server";
+import { readSession } from "@/lib/session";
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -10,22 +11,24 @@ export async function POST(request: Request) {
   if (missingEnv().length) return fail("Eden isn't set up yet.", 503);
   const body = await request.json().catch(() => null);
   if (!Number.isInteger(body?.report)) return fail("Unknown report.", 400);
-  const supabase = await createClient();
+  const id = await readSession();
 
-  if (body.action === "dismiss") {
-    const { error } = await supabase.rpc("dismiss_report", { p_report: body.report });
-    return error ? fail(explain(error), 400) : Response.json({});
+  let banned: string;
+  try {
+    if (body.action === "dismiss") {
+      await callAs(id, "dismiss_report", body.report);
+      return Response.json({});
+    }
+    // Null means permanent, so it has to be sent on purpose.
+    if (body.action !== "ban" || !(body.days === null || Number.isInteger(body.days))) {
+      return fail("Unknown action.", 400);
+    }
+    banned = await callAs(id, "ban_from_report", body.report, body.days, String(body.reason ?? ""));
+  } catch (error) {
+    const code = raisedCode(error);
+    if (!code) throw error;
+    return fail(explain(code), 400);
   }
-  // Null means permanent, so it has to be sent on purpose.
-  if (body.action !== "ban" || !(body.days === null || Number.isInteger(body.days))) {
-    return fail("Unknown action.", 400);
-  }
-  const { data: banned, error } = await supabase.rpc("ban_from_report", {
-    p_report: body.report,
-    p_days: body.days,
-    p_reason: String(body.reason ?? ""),
-  });
-  if (error) return fail(explain(error), 400);
 
   try {
     await removeFromVoice(banned);

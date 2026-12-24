@@ -22,6 +22,7 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect(cedar.getByRole("heading", { name: "Ash" })).toBeVisible();
   await expect(birch.getByText("Looking for someone…")).toBeVisible();
 
+  await expect(ash.getByRole("heading", { name: "Cedar" })).toBeVisible();
   await cedar.close();
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
 });

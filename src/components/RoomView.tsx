@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
 import { useRoom } from "@/lib/useRoom";
 import { ChatPanel } from "./ChatPanel";
@@ -37,11 +37,9 @@ export function RoomView({
 
   useEffect(() => {
     let stopped = false;
-    void createClient()
-      .rpc("my_blocks")
-      .then(({ data }) => {
-        if (!stopped && data) setBlocked(new Set((data as Person[]).map(({ id }) => id)));
-      });
+    void call<Person[]>("my_blocks").then(({ data }) => {
+      if (!stopped && data) setBlocked(new Set(data.map(({ id }) => id)));
+    });
     return () => {
       stopped = true;
     };

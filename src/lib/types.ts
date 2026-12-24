@@ -8,6 +8,8 @@ export type Message = {
   created_at: string;
 };
 
+export type RoomSummary = { id: string; name: string; topic: string | null; people: number };
+
 export type MatchMode = "voice" | "text";
 
 export type Status = {

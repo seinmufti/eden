@@ -1,6 +1,7 @@
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { call, newGuest, pool } from "./db";
 
+vi.mock("server-only", () => ({}));
 afterAll(() => pool.end());
 beforeEach(() => pool.query("delete from match_queue"));
 
@@ -60,6 +61,14 @@ it("doesn't hand back the person you just left", async () => {
   expect(await find(b)).toBeNull();
   await pool.query("update rooms set ended_at = now() - interval '3 minutes' where id = $1", [room]);
   expect(await find(b)).toBeTruthy();
+});
+
+it("ends a match that landed just as someone stopped looking", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  await find(a);
+  const room = await find(b);
+  await call(a, "stop_matching");
+  expect((await call<{ ended: boolean }>(b, "room_sync", room, null)).ended).toBe(true);
 });
 
 it("skips people who stopped waiting or closed their tab", async () => {

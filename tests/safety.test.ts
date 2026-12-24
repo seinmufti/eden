@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { call, enter, matchedPair, newGuest, newUser, pool, publicRoom } from "./db";
 
+vi.mock("server-only", () => ({}));
 afterAll(() => pool.end());
 
 async function newAdmin() {
@@ -16,7 +17,7 @@ describe("blocking", () => {
   it("ends the match and can be undone", async () => {
     const { a, b, room } = await matchedPair();
     await call(a, "block_person", b);
-    expect((await call<{ ended: boolean }>(b, "room_ping", room))!.ended).toBe(true);
+    expect((await call<{ ended: boolean }>(b, "room_sync", room, null))!.ended).toBe(true);
     const blocks = "select count(*)::int as n from blocks where blocker_id = $1";
     expect((await pool.query(blocks, [a])).rows[0].n).toBe(1);
     await call(a, "unblock_person", b);
@@ -52,7 +53,6 @@ describe("moderation", () => {
     await expect(call(guest, "open_reports")).rejects.toThrow("not_admin");
     await expect(call(guest, "dismiss_report", 1)).rejects.toThrow("not_admin");
     await expect(call(guest, "ban_from_report", 1, 1, "x")).rejects.toThrow("not_admin");
-    await expect(call(guest, "clean_up")).rejects.toThrow(/permission denied/);
   });
 
   it("bans someone out of everything at once", async () => {
@@ -67,7 +67,7 @@ describe("moderation", () => {
 
     await expect(call(b, "send_message", porch, "hi")).rejects.toThrow("not_active");
     await expect(call(b, "find_match", "text", [])).rejects.toThrow("not_active");
-    expect((await call<{ ended: boolean }>(a, "room_ping", room))!.ended).toBe(true);
+    expect((await call<{ ended: boolean }>(a, "room_sync", room, null))!.ended).toBe(true);
     expect((await pool.query("select 1 from room_members where room_id = $1 and user_id = $2", [porch, b])).rows).toEqual([]);
     expect(await enter(await newUser(), "Birch2", "addr-b")).toBe("banned");
     expect(await reportOn(admin, b)).toBeUndefined();

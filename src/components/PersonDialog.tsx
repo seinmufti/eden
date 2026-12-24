@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { call } from "@/lib/call";
 import { explain } from "@/lib/errors";
-import { createClient } from "@/lib/supabase/client";
 import type { Person } from "@/lib/types";
 
 const REASONS = [
@@ -41,7 +41,7 @@ export function PersonDialog({
     return () => element.close();
   }, []);
 
-  async function run(action: () => PromiseLike<{ error: { message: string } | null }>, done: () => void) {
+  async function run(action: () => Promise<{ error: string | null }>, done: () => void) {
     setBusy(true);
     setError(null);
     const { error } = await action();
@@ -52,7 +52,7 @@ export function PersonDialog({
 
   const toggleBlock = () =>
     run(
-      () => createClient().rpc(blocked ? "unblock_person" : "block_person", { p_user: person.id }),
+      () => call(blocked ? "unblock_person" : "block_person", { user: person.id }),
       () => {
         onBlockedChange(!blocked);
         onClose();
@@ -63,7 +63,7 @@ export function PersonDialog({
     event.preventDefault();
     const text = [reason, details.trim()].filter(Boolean).join(": ");
     void run(
-      () => createClient().rpc("report_person", { p_user: person.id, p_room: roomId, p_reason: text }),
+      () => call("report_person", { user: person.id, room: roomId, reason: text }),
       () => setStep("sent"),
     );
   }

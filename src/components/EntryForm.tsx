@@ -4,16 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { cleanNickname, NICKNAME_MAX } from "@/lib/nickname";
-import { createClient } from "@/lib/supabase/client";
-import { Turnstile } from "./Turnstile";
 
-export function EntryForm({ signedIn }: { signedIn: boolean }) {
+export function EntryForm() {
   const router = useRouter();
   const [nickname, setNickname] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [needsCheck, setNeedsCheck] = useState(!signedIn);
-  const [token, setToken] = useState<string | null>(null);
-  const [checkRound, setCheckRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,26 +16,12 @@ export function EntryForm({ signedIn }: { signedIn: boolean }) {
     if (!cleanNickname(nickname)) {
       return "Pick a nickname with at least 2 characters, including a letter or number.";
     }
-    if (needsCheck) {
-      const { error } = await createClient().auth.signInAnonymously({
-        options: { captchaToken: token! },
-      });
-      if (error) {
-        setToken(null);
-        setCheckRound((round) => round + 1);
-        return error.status === 429
-          ? "Too many people are entering from your network. Try again in a few minutes."
-          : "We couldn't let you in. Wait for the check to finish and try again.";
-      }
-      setNeedsCheck(false);
-    }
     const response = await fetch(`${BASE_PATH}/api/enter`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nickname, ageConfirmed }),
     });
     if (response.ok) return null;
-    if (response.status === 401) setNeedsCheck(true);
     const body = await response.json().catch(() => null);
     return (body?.error as string) ?? "Something went wrong. Try again in a moment.";
   }
@@ -58,7 +39,7 @@ export function EntryForm({ signedIn }: { signedIn: boolean }) {
     }
   }
 
-  const ready = nickname.trim() && ageConfirmed && (!needsCheck || token);
+  const ready = nickname.trim() && ageConfirmed;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
@@ -83,7 +64,6 @@ export function EntryForm({ signedIn }: { signedIn: boolean }) {
         />
         <span>I&apos;m 18 or older</span>
       </label>
-      {needsCheck && <Turnstile key={checkRound} onToken={setToken} />}
       {error && (
         <p role="alert" className="text-bloom">
           {error}

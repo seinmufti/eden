@@ -6,10 +6,11 @@ const MESSAGES: Record<string, string> = {
   slow_down: "You're going too fast. Wait a few seconds and try again.",
   bad_message: "Messages need between 1 and 2,000 characters.",
   bad_reason: "Add a reason, and keep it short.",
+  offline: "Can't reach Eden. Check your connection and try again.",
   already_resolved: "Someone already handled this report.",
 };
 
 /** Turns a code raised by a database function into something to show. */
-export function explain(error: { message?: string } | null | undefined) {
-  return MESSAGES[error?.message ?? ""] ?? "Something went wrong. Try again in a moment.";
+export function explain(code: string) {
+  return MESSAGES[code] ?? "Something went wrong. Try again in a moment.";
 }

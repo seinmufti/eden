@@ -1,5 +1,5 @@
 import type { TestProject } from "vitest/node";
-import { startPostgres } from "../dev/postgres.mjs";
+import { startPostgres } from "../db/local.mjs";
 
 declare module "vitest" {
   export interface ProvidedContext {

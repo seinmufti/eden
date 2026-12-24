@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
 
 export function BlockedPeople({ people }: { people: Person[] }) {
@@ -10,7 +10,7 @@ export function BlockedPeople({ people }: { people: Person[] }) {
   const [failed, setFailed] = useState(false);
 
   async function unblock(id: string) {
-    const { error } = await createClient().rpc("unblock_person", { p_user: id });
+    const { error } = await call("unblock_person", { user: id });
     setFailed(Boolean(error));
     if (!error) router.refresh();
   }

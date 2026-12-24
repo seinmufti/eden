@@ -1,15 +1,16 @@
 "use client";
 
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { BASE_PATH } from "./base-path";
+import { call, callOnClose } from "./call";
 import { explain } from "./errors";
-import { leaveOnClose } from "./leave";
-import { createClient } from "./supabase/client";
 import type { Message, Person } from "./types";
 
-const PING_MS = 20_000;
+const SYNC_MS = 2_000;
+const HIDDEN_SYNC_MS = 10_000;
 const KEEP_MESSAGES = 300;
+
+type Sync = { ended: boolean; members: Person[]; messages: Message[] };
 
 // Joining and leaving run strictly in order. Otherwise leaving a room and
 // coming straight back could land the "leave" after the "join".
@@ -21,12 +22,13 @@ const inOrder = <T,>(step: () => Promise<T>) => {
 };
 
 function merge(current: Message[], incoming: Message[]) {
+  if (incoming.length === 0) return current;
   const byId = new Map(current.map((message) => [message.id, message]));
   for (const message of incoming) byId.set(message.id, message);
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-KEEP_MESSAGES);
 }
 
-export function useRoom(roomId: string, kind: "public" | "match") {
+export function useRoom(room: string, kind: "public" | "match") {
   const [messages, setMessages] = useState<Message[]>([]);
   const [members, setMembers] = useState<Person[]>([]);
   const [connected, setConnected] = useState(false);
@@ -34,92 +36,70 @@ export function useRoom(roomId: string, kind: "public" | "match") {
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
     let stopped = false;
-    let channel: RealtimeChannel | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The newest message a sync has returned. Messages we send ourselves don't
+    // move it, because something from someone else may sit just before them.
+    let after: number | null = null;
+    let syncing = false;
 
-    async function ping() {
-      const { data, error } = await supabase.rpc("room_ping", { p_room: roomId });
+    async function sync() {
+      if (stopped || syncing) return;
+      clearTimeout(timer);
+      syncing = true;
+      const { data, error } = await call<Sync>("room_sync", { room, after });
+      syncing = false;
       if (stopped) return;
-      if (error?.message === "not_active") return location.assign(BASE_PATH || "/");
-      if (error?.message === "not_member" && kind === "public") {
-        await supabase.rpc("join_room", { p_room: roomId });
-        return;
+      if (error === "not_active") return location.assign(BASE_PATH || "/");
+      if (error === "not_member" && kind === "public") await call("join_room", { room });
+      setConnected(!error || error === "not_member");
+      if (data) {
+        after = data.messages.at(-1)?.id ?? after;
+        setMessages((current) => merge(current, data.messages));
+        setMembers(data.members);
+        setEnded(data.ended);
+        if (data.ended) return; // Nothing more can happen in here.
       }
-      if (error) return; // Offline or a hiccup. The next ping will tell.
-      setMembers(data.members);
-      setEnded(data.ended);
+      timer = setTimeout(sync, document.hidden ? HIDDEN_SYNC_MS : SYNC_MS);
     }
 
-    async function loadHistory() {
-      const { data, error } = await supabase.rpc("room_history", { p_room: roomId });
+    void inOrder(async () => {
       if (stopped) return;
-      if (error) setProblem(explain(error));
-      else setMessages((current) => merge(current, data));
-    }
+      const { error } = await call("join_room", { room });
+      if (stopped) return;
+      if (error === "not_active") location.assign(BASE_PATH || "/");
+      else if (error) setProblem(explain(error));
+      else void sync();
+    });
 
-    inOrder(async () => {
-      if (stopped) return;
-      const { error } = await supabase.rpc("join_room", { p_room: roomId });
-      if (stopped) return;
-      if (error) return setProblem(explain(error));
-      await supabase.realtime.setAuth();
-      if (stopped) return;
-      channel = supabase
-        .channel(`room:${roomId}`, { config: { private: true } })
-        .on("broadcast", { event: "message" }, ({ payload }) =>
-          setMessages((current) => merge(current, [payload as Message])),
-        )
-        .on("broadcast", { event: "join" }, ({ payload }) =>
-          setMembers((current) => [
-            ...current.filter((person) => person.id !== payload.id),
-            payload as Person,
-          ]),
-        )
-        .on("broadcast", { event: "leave" }, ({ payload }) =>
-          setMembers((current) => current.filter((person) => person.id !== payload.id)),
-        )
-        .on("broadcast", { event: "ended" }, () => setEnded(true))
-        .subscribe((state) => {
-          if (stopped) return;
-          setConnected(state === "SUBSCRIBED");
-          // Also runs after a dropped connection, to fetch what was missed.
-          if (state === "SUBSCRIBED") {
-            void loadHistory();
-            void ping();
-          }
-        });
-    }).catch(() => !stopped && setProblem("Can't reach Eden. Check your connection and reload."));
-
-    const timer = setInterval(ping, PING_MS);
-    const stopListening = leaveOnClose({ room: roomId });
+    const onVisible = () => !document.hidden && after !== null && void sync();
+    document.addEventListener("visibilitychange", onVisible);
+    const stopListening = callOnClose("leave_room", { room });
     return () => {
       stopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       stopListening();
-      void inOrder(async () => {
-        if (channel) await supabase.removeChannel(channel);
-        // Matches are ended on purpose, by the Next and Stop buttons.
-        if (kind === "public") await supabase.rpc("leave_room", { p_room: roomId });
-      });
+      // Matches are ended on purpose, by the Next and Stop buttons.
+      if (kind === "public") void inOrder(() => call("leave_room", { room }));
     };
-  }, [roomId, kind]);
+  }, [room, kind]);
 
   /** Returns what went wrong, or null once sent. */
   const send = useCallback(
     async (body: string) => {
-      const supabase = createClient();
-      const attempt = () => supabase.rpc("send_message", { p_room: roomId, p_body: body });
-      let { data, error } = await attempt();
-      if (error?.message === "not_member" && kind === "public") {
-        await supabase.rpc("join_room", { p_room: roomId });
-        ({ data, error } = await attempt());
+      const attempt = () => call<Message>("send_message", { room, body });
+      let result = await attempt();
+      if (result.error === "not_member" && kind === "public") {
+        await call("join_room", { room });
+        result = await attempt();
       }
-      if (error) return explain(error);
-      setMessages((current) => merge(current, [data as Message]));
+      const { data, error } = result;
+      if (error !== null) return explain(error);
+      setMessages((current) => merge(current, [data]));
       return null;
     },
-    [roomId, kind],
+    [room, kind],
   );
 
   return { messages, members, connected, ended, problem, send };

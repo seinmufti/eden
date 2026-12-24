@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ReportCard } from "@/components/ReportCard";
+import { callAs } from "@/lib/db";
 import type { Report } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
 
@@ -14,11 +15,9 @@ export default function AdminPage() {
 }
 
 async function Reports() {
-  const { supabase, status } = await requireVisitor();
+  const { id, status } = await requireVisitor();
   if (!status.is_admin) notFound();
-  const { data, error } = await supabase.rpc("open_reports");
-  if (error) throw new Error(`Loading reports failed: ${error.message}`);
-  const reports = data as Report[];
+  const reports = await callAs<Report[]>(id, "open_reports");
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
