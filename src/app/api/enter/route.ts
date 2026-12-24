@@ -7,9 +7,9 @@ import { keyedHash, readSession, startSession } from "@/lib/session";
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /**
- * Off unless ADDRESS_BANS=on. Eden is reached through the Nordlys site, and if
- * that makes everyone look like one address, banning it would lock out everyone.
- * Turn it on only after checking that two visitors get different addresses.
+ * Off unless ADDRESS_BANS=on. Vercel sets this header, and it is the visitor's
+ * own address even though Eden is reached through the Nordlys site. If hosting
+ * changes, check that again: banning a shared address would lock out everyone.
  */
 function hashAddress(request: Request) {
   if (process.env.ADDRESS_BANS !== "on") return null;

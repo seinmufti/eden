@@ -19,7 +19,9 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 
 Eden is served at nordlyssolutions.com/eden. It is its own Vercel project, built with the base path `/eden`, and the `nordlys` repo passes that path to it (`src/data/hosted-routes.ts` and `src/proxy.ts` there). Locally it runs at the root.
 
-It needs `DATABASE_URL` (any Postgres) and `SESSION_SECRET`; `.env.example` explains them all. After adding a file to `db/migrations`, apply it with `npm run db:migrate`.
+It needs `DATABASE_URL` (any Postgres) and `SESSION_SECRET`; `.env.example` explains them all. It deploys with `vercel deploy --prod`. The database is Neon, added through Vercel, and `.env.local` points at that live database, so use `npm run dev:local` for trying things out.
+
+After adding a file to `db/migrations`, apply it with `npm run db:migrate`.
 
 ### Make yourself a moderator
 
