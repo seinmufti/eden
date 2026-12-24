@@ -1,11 +1,20 @@
 // Runs Eden with no accounts or keys: `npm run dev:local`.
-// Data is thrown away when it stops. Voice needs LiveKit keys in .env.local.
+// Data is kept in .local-db; delete that folder while it is stopped to start
+// over. LOCAL_DB=temporary keeps nothing. Voice needs LiveKit keys in .env.local.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { SECRET_KEY, startSupabase } from "./supabase.mjs";
 
 const port = process.env.PORT ?? "3000";
-const supabase = await startSupabase(Number(process.env.LOCAL_SUPABASE_PORT ?? 54321));
+const supabasePort = Number(process.env.LOCAL_SUPABASE_PORT ?? 54321);
+if (await fetch(`http://127.0.0.1:${supabasePort}`).then(() => true, () => false)) {
+  console.error(`Port ${supabasePort} is in use. Eden may already be running in another window.`);
+  process.exit(1);
+}
+const supabase = await startSupabase(supabasePort, {
+  savedIn: process.env.LOCAL_DB === "temporary" ? undefined : join(import.meta.dirname, "..", ".local-db"),
+});
 console.log(`Local database: ${supabase.databaseUrl}`);
 
 const next = createRequire(import.meta.url).resolve("next/dist/bin/next");

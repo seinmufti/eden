@@ -1,7 +1,8 @@
-// A throwaway Postgres with the parts of Supabase our migrations rely on.
+// A local Postgres with the parts of Supabase our migrations rely on.
 // Used by the tests and by `npm run dev:local`.
 import EmbeddedPostgres from "embedded-postgres";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,34 +53,65 @@ const SUPABASE_STUB = `
   $$;
 `;
 
-export async function startPostgres() {
-  const dir = mkdtempSync(join(tmpdir(), "eden-pg-"));
+// Closing the window can leave Postgres running on the saved data, which would
+// stop it from being opened again.
+async function stopLeftover(dir) {
+  if (!existsSync(join(dir, "postmaster.pid"))) return;
+  const system = process.platform === "win32" ? "windows" : process.platform;
+  const { pg_ctl } = await import(`@embedded-postgres/${system}-${process.arch}`);
+  try {
+    execFileSync(pg_ctl, ["stop", "-D", dir, "-m", "fast", "-w"], { stdio: "ignore" });
+  } catch {
+    // Not running after all: Postgres clears the old file itself.
+  }
+}
+
+/**
+ * Starts Postgres with all migrations applied. With `savedIn` the data is kept
+ * in that folder and only new migrations run; without it, nothing is kept.
+ * @param {{ savedIn?: string }} [options]
+ */
+export async function startPostgres({ savedIn } = {}) {
+  const dir = savedIn ?? mkdtempSync(join(tmpdir(), "eden-pg-"));
+  if (savedIn) await stopLeftover(dir);
   const port = await freePort();
   const pg = new EmbeddedPostgres({
     databaseDir: dir,
     port,
     user: "postgres",
     password: "postgres",
-    persistent: false,
+    persistent: Boolean(savedIn),
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
     onLog: () => {},
   });
-  await pg.initialise();
+  if (!existsSync(join(dir, "PG_VERSION"))) await pg.initialise();
   await pg.start();
   const stop = async () => {
     await pg.stop();
-    rmSync(dir, { recursive: true, force: true });
+    if (!savedIn) rmSync(dir, { recursive: true, force: true });
   };
 
   const client = pg.getPgClient();
   await client.connect();
   try {
-    await client.query(SUPABASE_STUB);
+    const { rows } = await client.query("select to_regclass('local.migrations') is not null as ready");
+    if (!rows[0].ready) {
+      await client.query(`${SUPABASE_STUB}
+        create schema local;
+        create table local.migrations (name text primary key);`);
+    }
+    const done = (await client.query("select name from local.migrations")).rows.map((row) => row.name);
     const migrations = join(import.meta.dirname, "..", "supabase", "migrations");
     for (const file of readdirSync(migrations).sort()) {
-      await client.query(readFileSync(join(migrations, file), "utf8")).catch((error) => {
+      if (done.includes(file)) continue;
+      try {
+        await client.query("begin");
+        await client.query(readFileSync(join(migrations, file), "utf8"));
+        await client.query("insert into local.migrations values ($1)", [file]);
+        await client.query("commit");
+      } catch (error) {
         throw new Error(`${file}: ${error.message}`, { cause: error });
-      });
+      }
     }
   } catch (error) {
     await client.end();

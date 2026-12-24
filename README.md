@@ -6,7 +6,7 @@ Built with Next.js, Supabase (data, sign-in, live text) and LiveKit (voice).
 
 ## Try it without any accounts
 
-`npm install`, then `npm run dev:local`, then open http://localhost:3000. This uses a temporary database that is thrown away when it stops. Voice needs LiveKit keys in `.env.local`.
+`npm install`, then `npm run dev:local`, then open http://localhost:3000. This uses a small database on your computer, kept in `.local-db`. To start over, stop it and delete that folder. Voice needs LiveKit keys in `.env.local`.
 
 ## Set up for real
 

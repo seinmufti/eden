@@ -44,3 +44,6 @@ next-env.d.ts
 # browser tests
 /test-results/
 /playwright-report/
+
+# local database
+/.local-db/

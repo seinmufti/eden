@@ -15,7 +15,7 @@ export default defineConfig({
   },
   webServer: {
     command: "node dev/local.mjs",
-    env: { PORT: "3100", LOCAL_SUPABASE_PORT: "54331" },
+    env: { PORT: "3100", LOCAL_SUPABASE_PORT: "54331", LOCAL_DB: "temporary" },
     url: "http://localhost:3100",
     timeout: 90_000,
   },

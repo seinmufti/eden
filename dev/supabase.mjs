@@ -32,8 +32,9 @@ const sessionFor = (id) => {
   };
 };
 
-export async function startSupabase(port) {
-  const database = await startPostgres();
+/** @param {number} port @param {{ savedIn?: string }} [options] */
+export async function startSupabase(port, options) {
+  const database = await startPostgres(options);
   const pool = new pg.Pool({ connectionString: database.url, max: 20 });
   pool.on("error", () => {}); // Postgres going first at shutdown is fine.
 
@@ -53,6 +54,9 @@ export async function startSupabase(port) {
       client.release();
     }
   }
+
+  const exists = async (id) =>
+    (await pool.query("select 1 from auth.users where id::text = $1", [id])).rows.length > 0;
 
   const callFunction = (claims, role, name, args) =>
     asCaller(claims, role, "", async (client, becomeCaller) => {
@@ -110,9 +114,16 @@ export async function startSupabase(port) {
         await pool.query("insert into auth.users (id) values ($1)", [id]);
         return send(200, sessionFor(id));
       }
-      if (pathname === "/auth/v1/token") return send(200, sessionFor(body.refresh_token));
+      // A browser can remember someone from before the data was reset.
+      if (pathname === "/auth/v1/token") {
+        return (await exists(body.refresh_token))
+          ? send(200, sessionFor(body.refresh_token))
+          : send(400, { code: "refresh_token_not_found", message: "Invalid Refresh Token" });
+      }
       if (pathname === "/auth/v1/user") {
-        return claims ? send(200, userOf(claims.sub)) : send(401, { msg: "not signed in" });
+        return claims && (await exists(claims.sub))
+          ? send(200, userOf(claims.sub))
+          : send(403, { code: "user_not_found", message: "User not found" });
       }
       if (pathname.startsWith("/rest/v1/rpc/")) {
         const secret = token === SECRET_KEY || request.headers.apikey === SECRET_KEY;
@@ -127,6 +138,9 @@ export async function startSupabase(port) {
 
   /** @type {Set<{ socket: import("ws").WebSocket, topics: Map<string, string> }>} */
   const listeners = new Set();
+  // Supabase cleans up every ten minutes; so do we.
+  const cleaning = setInterval(() => pool.query("select public.clean_up()").catch(() => {}), 600_000);
+
   const sockets = new WebSocketServer({ server });
   sockets.on("connection", (socket) => {
     const listener = { socket, topics: new Map() };
@@ -174,6 +188,7 @@ export async function startSupabase(port) {
     url: `http://127.0.0.1:${port}`,
     databaseUrl: database.url,
     async stop() {
+      clearInterval(cleaning);
       for (const { socket } of listeners) socket.terminate();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
