@@ -13,8 +13,12 @@ test("two people talk in a room and see each other come and go", async ({ guest 
   await birch.getByRole("link", { name: /The Porch/ }).click();
   await expect(ash.getByText("2 here")).toBeVisible();
 
+  await ash.getByLabel("Message", { exact: true }).fill("hel");
+  await expect(birch.getByText("Ash is typing…")).toBeVisible();
+  await expect(ash.getByText("is typing…")).toHaveCount(0);
   await say(ash, "hello <b>there</b>");
   await expect(birch.getByText("hello <b>there</b>")).toBeVisible();
+  await expect(birch.getByText("is typing…")).toHaveCount(0);
   await say(birch, "مرحبا 👋");
   await expect(ash.getByText("مرحبا 👋")).toBeVisible();
   await expect(ash.getByText("hello <b>there</b>")).toHaveCount(1);
@@ -27,6 +31,28 @@ test("two people talk in a room and see each other come and go", async ({ guest 
 
   await birch.close();
   await expect(ash.getByText("Just you here")).toBeVisible();
+});
+
+test("the list shows names and places taken, and a full room says so", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  const room = ash.getByRole("link", { name: /Language Swap/ });
+  await expect(room).toHaveText("Language Swap0/10 people");
+  await sql(`with people as (
+      insert into profiles (id, nickname, age_confirmed_at, created_at)
+      select gen_random_uuid(), 'Filler', now(), now() - interval '1 hour' from generate_series(1, 9) returning id)
+    insert into room_members (room_id, user_id) select r.id, p.id from rooms r, people p where r.name = 'Language Swap'`);
+  try {
+    await birch.getByRole("link", { name: /Language Swap/ }).click();
+    await expect(birch.getByText("10 here")).toBeVisible();
+    await ash.reload();
+    await expect(room).toHaveText("Language Swap10/10 people");
+    await ash.screenshot({ path: "test-results/home.png" });
+    await room.click();
+    await expect(ash.getByText("This room is full.")).toBeVisible();
+    await expect(ash.getByRole("link", { name: "All rooms" })).toBeVisible();
+  } finally {
+    await sql("delete from profiles where nickname = 'Filler'");
+  }
 });
 
 test("blocking hides someone in a room and can be undone", async ({ guest }) => {

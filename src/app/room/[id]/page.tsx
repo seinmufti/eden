@@ -22,5 +22,5 @@ async function Room({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
   const room = (await callAs<RoomSummary[]>(me, "list_rooms")).find((r) => r.id === id);
   if (!room) notFound();
-  return <TopicRoom key={room.id} id={room.id} name={room.name} topic={room.topic} me={me} voice={voiceIsSetUp()} />;
+  return <TopicRoom key={room.id} id={room.id} name={room.name} me={me} voice={voiceIsSetUp()} />;
 }

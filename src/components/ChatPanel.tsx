@@ -12,19 +12,31 @@ const startsGroup = (message: Message, previous?: Message) =>
   previous.user_id !== message.user_id ||
   Date.parse(message.created_at) - Date.parse(previous.created_at) > GROUP_MS;
 
+function typingLabel(names: string[]) {
+  if (names.length === 0) return null;
+  if (names.length === 1) return `${names[0]} is typing…`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
+  return "Several people are typing…";
+}
+
 export function ChatPanel({
   messages,
   me,
   closed,
   empty,
+  typing,
   onSend,
+  onTyping,
   onPerson,
 }: {
   messages: Message[];
   me: string;
   closed: boolean;
   empty: string;
+  /** Names of the others who are typing. */
+  typing: string[];
   onSend: (body: string) => Promise<string | null>;
+  onTyping: (typing: boolean) => void;
   onPerson: (person: Person) => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -95,6 +107,8 @@ export function ChatPanel({
           </div>
         ))}
       </div>
+      {/* Always there, so the messages don't jump when someone starts typing. */}
+      {!closed && <p className="h-7 shrink-0 truncate px-4 text-sm text-mist sm:px-6">{typingLabel(typing)}</p>}
       {!closed && (
         <form
           onSubmit={(event) => {
@@ -111,7 +125,10 @@ export function ChatPanel({
           <div className="flex items-end gap-2">
             <textarea
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                onTyping(event.target.value.trim() !== "");
+              }}
               onKeyDown={onKeyDown}
               maxLength={2000}
               rows={1}

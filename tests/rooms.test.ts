@@ -66,6 +66,49 @@ describe("chat", () => {
   });
 });
 
+describe("typing", () => {
+  it("shows while someone types and stops when they send, clear the box or go quiet", async () => {
+    const { a, b, room } = await matchedPair();
+    const typing = async () =>
+      (await call<{ members: { id: string; typing: boolean }[] }>(b, "room_sync", room, null)).members.find((m) => m.id === a)!.typing;
+    expect(await typing()).toBe(false);
+    await call(a, "set_typing", room, true);
+    expect(await typing()).toBe(true);
+    await call(a, "send_message", room, "hi");
+    expect(await typing()).toBe(false);
+    await call(a, "set_typing", room, true);
+    await call(a, "set_typing", room, false);
+    expect(await typing()).toBe(false);
+    await call(a, "set_typing", room, true);
+    await pool.query("update room_members set typing_until = typing_until - interval '7 seconds' where room_id = $1 and user_id = $2", [room, a]);
+    expect(await typing()).toBe(false);
+  });
+});
+
+describe("room limit", () => {
+  it("lets in ten people even when more arrive at once, and frees places", async () => {
+    const { rows } = await pool.query("insert into rooms (kind, name) values ('public', 'Tiny Test Room') returning id");
+    const room = rows[0].id as string;
+    try {
+      const guests = await Promise.all(Array.from({ length: 13 }, () => newGuest()));
+      const joins = await Promise.allSettled(guests.map((guest) => call(guest, "join_room", room)));
+      const inside = guests.filter((_, i) => joins[i].status === "fulfilled");
+      const outside = guests.filter((_, i) => joins[i].status === "rejected");
+      expect(inside.length).toBe(10);
+      const listed = (await call<{ id: string; people: number; limit: number }[]>(outside[0], "list_rooms")).find((r) => r.id === room);
+      expect(listed).toMatchObject({ people: 10, limit: 10 });
+      await call(inside[0], "join_room", room); // Already in, so still welcome.
+      await expect(call(outside[0], "join_room", room)).rejects.toThrow("full");
+      await call(inside[0], "leave_room", room);
+      await call(outside[0], "join_room", room);
+      await goStale(room, inside[1]);
+      await call(outside[1], "join_room", room);
+    } finally {
+      await pool.query("delete from rooms where id = $1", [room]);
+    }
+  });
+});
+
 describe("presence", () => {
   it("lists who is here and drops people whose tab vanished", async () => {
     const room = await publicRoom();

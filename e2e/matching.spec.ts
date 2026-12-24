@@ -70,6 +70,9 @@ test("fits a phone", async ({ guest }) => {
   await ash.screenshot({ path: "test-results/phone-room.png" });
   await birch.screenshot({ path: "test-results/desktop-room.png" });
   await pair(ash, birch);
+  await birch.getByLabel("Message", { exact: true }).fill("Hi");
+  await expect(ash.getByText("Birch is typing…")).toBeVisible();
+  await ash.screenshot({ path: "test-results/phone-typing.png" });
   await say(birch, "Hi there!");
   await expect(ash.getByText("Hi there!")).toBeVisible();
   expect(await fits()).toBe(true);

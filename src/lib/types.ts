@@ -1,5 +1,7 @@
 export type Person = { id: string; nickname: string };
 
+export type Member = Person & { typing: boolean };
+
 export type Message = {
   id: number;
   user_id: string | null;
@@ -8,7 +10,7 @@ export type Message = {
   created_at: string;
 };
 
-export type RoomSummary = { id: string; name: string; topic: string | null; people: number };
+export type RoomSummary = { id: string; name: string; people: number; limit: number };
 
 export type MatchMode = "voice" | "text";
 

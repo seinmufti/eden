@@ -114,12 +114,10 @@ async function HomeContent() {
           {rooms.map((room) => (
             <li key={room.id}>
               <Link href={`/room/${room.id}`} className="group flex items-center justify-between gap-6 py-4">
-                <span className="min-w-0">
-                  <span className="block font-medium group-hover:underline">{room.name}</span>
-                  <span className="block text-mist">{room.topic}</span>
-                </span>
-                <span className={room.people ? "shrink-0" : "shrink-0 text-mist"}>
-                  {room.people ? `${room.people} here` : "Empty"}
+                <span className="min-w-0 font-medium group-hover:underline">{room.name}</span>
+                <span className={`shrink-0 tabular-nums ${room.people ? "" : "text-mist"}`}>
+                  {room.people}/{room.limit}
+                  <span className="sr-only"> people</span>
                 </span>
               </Link>
             </li>

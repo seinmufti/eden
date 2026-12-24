@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "./base-path";
 import { call, callOnClose } from "./call";
 import { explain } from "./errors";
-import type { Message, Person } from "./types";
+import type { Member, Message } from "./types";
 
 const SYNC_MS = 2_000;
 const HIDDEN_SYNC_MS = 10_000;
 const KEEP_MESSAGES = 300;
+const TYPING_REPEAT_MS = 3_000; // The database forgets after six seconds.
 
-type Sync = { ended: boolean; members: Person[]; messages: Message[] };
+type Sync = { ended: boolean; members: Member[]; messages: Message[] };
 
 // Joining and leaving run strictly in order. Otherwise leaving a room and
 // coming straight back could land the "leave" after the "join".
@@ -30,10 +31,14 @@ function merge(current: Message[], incoming: Message[]) {
 
 export function useRoom(room: string, kind: "public" | "match") {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [members, setMembers] = useState<Person[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
   const [connected, setConnected] = useState(false);
   const [ended, setEnded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  // When we last said we were typing (0 for not typing), and that request.
+  const typingSince = useRef(0);
+  const typingCall = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let stopped = false;
@@ -51,7 +56,11 @@ export function useRoom(room: string, kind: "public" | "match") {
       syncing = false;
       if (stopped) return;
       if (error === "not_active") return location.assign(BASE_PATH || "/");
-      if (error === "not_member" && kind === "public") await call("join_room", { room });
+      if (error === "not_member" && kind === "public") {
+        const rejoined = await call("join_room", { room });
+        if (stopped) return;
+        if (rejoined.error === "full") return setProblem(explain("full"));
+      }
       setConnected(!error || error === "not_member");
       if (data) {
         after = data.messages.at(-1)?.id ?? after;
@@ -85,13 +94,26 @@ export function useRoom(room: string, kind: "public" | "match") {
     };
   }, [room, kind]);
 
+  const setTyping = useCallback(
+    (typing: boolean) => {
+      if (typing ? Date.now() - typingSince.current < TYPING_REPEAT_MS : !typingSince.current) return;
+      typingSince.current = typing ? Date.now() : 0;
+      typingCall.current = typingCall.current.then(() => call("set_typing", { room, typing }));
+    },
+    [room],
+  );
+
   /** Returns what went wrong, or null once sent. */
   const send = useCallback(
     async (body: string) => {
       const attempt = () => call<Message>("send_message", { room, body });
+      // Sending clears "typing", so it has to arrive after it.
+      typingSince.current = 0;
+      await typingCall.current;
       let result = await attempt();
       if (result.error === "not_member" && kind === "public") {
-        await call("join_room", { room });
+        const rejoined = await call("join_room", { room });
+        if (rejoined.error) return explain(rejoined.error);
         result = await attempt();
       }
       const { data, error } = result;
@@ -102,5 +124,5 @@ export function useRoom(room: string, kind: "public" | "match") {
     [room, kind],
   );
 
-  return { messages, members, connected, ended, problem, send };
+  return { messages, members, connected, ended, problem, send, setTyping };
 }

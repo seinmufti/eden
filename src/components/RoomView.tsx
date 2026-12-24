@@ -15,7 +15,6 @@ export function RoomView({
   me,
   voice,
   title,
-  subtitle,
   start,
   actions,
   whenEnded,
@@ -26,12 +25,11 @@ export function RoomView({
   voice: boolean;
   /** Left out for a match, which is titled with the other person's name. */
   title?: string;
-  subtitle?: string;
   start?: ReactNode;
   actions?: ReactNode;
   whenEnded?: ReactNode;
 }) {
-  const { messages, members, connected, ended, problem, send } = useRoom(roomId, kind);
+  const { messages, members, connected, ended, problem, send, setTyping } = useRoom(roomId, kind);
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
 
@@ -69,7 +67,6 @@ export function RoomView({
           <h1 className="truncate font-display text-xl font-semibold">
             {title ?? partner?.nickname ?? "Someone new"}
           </h1>
-          {subtitle && <p className="truncate text-sm text-mist">{subtitle}</p>}
         </div>
         {partner && (
           <button onClick={() => setPerson(partner)} className="h-11 rounded-lg border border-edge px-4 font-semibold hover:bg-edge">
@@ -121,7 +118,9 @@ export function RoomView({
               me={me}
               closed={ended}
               empty={kind === "match" ? "You're both here. Say hello." : "It's quiet. Say something to start."}
+              typing={others.filter(({ id, typing }) => typing && !blocked.has(id)).map(({ nickname }) => nickname)}
               onSend={send}
+              onTyping={setTyping}
               onPerson={setPerson}
             />
             {ended && (
