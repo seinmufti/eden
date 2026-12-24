@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { NICKNAME_MAX } from "@/lib/nickname";
-import { Stroller } from "./Bloom";
+import { Bloom } from "./Bloom";
 
 type Step = "email" | "code" | "nickname";
 
-const field = "h-12 rounded-full border border-edge bg-soil px-5 text-lg";
+const field = "h-11 rounded-full border border-edge bg-soil px-4 text-base";
 
 /** Registers or logs in with a code sent by email. */
 export function EmailForm() {
@@ -34,7 +34,7 @@ export function EmailForm() {
       if (response.ok) return answer as { needsNickname?: boolean; done?: boolean };
       setError(answer.error);
     } catch {
-      setError("Can't reach Stroll. Check your connection and try again.");
+      setError("Can't reach Eden. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -53,11 +53,11 @@ export function EmailForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {step === "email" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Email</span>
-          <span className="text-mist">We&apos;ll send you a code. No password needed.</span>
+          <span className="text-sm text-mist">We&apos;ll send you a code. No password needed.</span>
           <input
             type="email"
             value={email}
@@ -72,7 +72,7 @@ export function EmailForm() {
       {step === "code" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Code</span>
-          <span className="break-words text-mist">Sent to {email}. Check your spam folder too.</span>
+          <span className="text-sm break-words text-mist">Sent to {email}. Check your spam folder too.</span>
           <input
             value={code}
             onChange={(event) => setCode(event.target.value)}
@@ -81,16 +81,16 @@ export function EmailForm() {
             maxLength={7}
             autoFocus
             required
-            className={`${field} text-center text-2xl font-bold tracking-[0.3em]`}
+            className={`${field} text-center text-xl font-bold tracking-[0.3em]`}
           />
         </label>
       )}
       {step === "nickname" && (
         <>
-          <Stroller key={nickname} name={nickname} className="h-[min(10rem,24svh)] animate-pop self-center" />
+          <Bloom key={nickname} name={nickname} className="size-[min(5rem,20svh)] animate-pop self-center" />
           <label className="flex flex-col gap-2">
             <span className="font-medium">Nickname</span>
-            <span className="text-mist">You&apos;re new here. What should people call you?</span>
+            <span className="text-sm text-mist">You&apos;re new here. What should people call you?</span>
             <input
               value={nickname}
               onChange={(event) => setNickname(event.target.value)}
@@ -120,7 +120,7 @@ export function EmailForm() {
       )}
       <button
         disabled={busy}
-        className="h-14 rounded-full bg-bloom px-6 text-lg font-bold text-soil transition-colors hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+        className="h-11 rounded-full bg-bloom px-6 font-bold text-soil transition-colors hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
       >
         {busy ? "One moment…" : step === "email" ? "Send code" : step === "code" ? "Continue" : "Create account"}
       </button>

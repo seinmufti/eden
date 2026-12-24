@@ -85,33 +85,33 @@ export function ChatPanel({
           <div
             key={message.id}
             className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
-              startsGroup(message, messages[index - 1]) ? "mt-5 first:mt-0" : "mt-1"
+              startsGroup(message, messages[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
             }`}
           >
             {startsGroup(message, messages[index - 1]) && (
-              <p className="mb-1 flex max-w-full items-center gap-2">
+              <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
                 {message.user_id && message.user_id !== me ? (
                   <button
                     onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
                     className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
                   >
-                    <Bloom name={message.author_name} className="size-8" />
+                    <Bloom name={message.author_name} className="size-6" />
                     <span className="truncate">{message.author_name}</span>
                   </button>
                 ) : (
                   <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    {message.user_id !== me && <Bloom name={message.author_name} className="size-8" />}
+                    {message.user_id !== me && <Bloom name={message.author_name} className="size-6" />}
                     <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
                   </span>
                 )}
-                <time dateTime={message.created_at} className="shrink-0 text-sm text-mist">
+                <time dateTime={message.created_at} className="shrink-0 text-xs text-mist">
                   {time(message.created_at)}
                 </time>
               </p>
             )}
             <p
               dir="auto"
-              className={`max-w-[min(85%,65ch)] rounded-3xl px-4 py-2.5 break-words whitespace-pre-wrap ${
+              className={`max-w-[min(85%,65ch)] rounded-2xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${
                 message.user_id === me ? "bg-bloom text-soil" : "bg-bed"
               }`}
             >
@@ -128,7 +128,7 @@ export function ChatPanel({
             event.preventDefault();
             void submit();
           }}
-          className="p-3 pt-1 sm:px-6 sm:pb-5"
+          className="p-3 pt-1 sm:px-6 sm:pb-4"
         >
           {error && (
             <p role="alert" className="mb-2 text-alert">
@@ -148,11 +148,11 @@ export function ChatPanel({
               dir="auto"
               aria-label="Message"
               placeholder="Write a message"
-              className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-edge bg-bed px-5 py-3 placeholder:text-mist"
+              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-edge bg-bed px-4 py-2.5 placeholder:text-mist"
             />
             <button
               disabled={!draft.trim() || sending}
-              className="h-12 rounded-full bg-bloom px-6 font-bold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+              className="h-11 rounded-full bg-bloom px-5 font-bold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
             >
               Send
             </button>

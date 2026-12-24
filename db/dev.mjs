@@ -1,5 +1,5 @@
-// `npm run dev:local`: Stroll with a database on this computer, no accounts needed.
-// Data is kept in .local-db; stop Stroll and delete that folder to start over.
+// `npm run dev:local`: Eden with a database on this computer, no accounts needed.
+// Data is kept in .local-db; stop Eden and delete that folder to start over.
 // LOCAL_DB=temporary keeps nothing. Voice needs LiveKit keys in .env.local.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";

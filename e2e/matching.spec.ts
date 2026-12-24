@@ -54,7 +54,7 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
   await warden.getByRole("button", { name: "Ban", exact: true }).click();
   await expect(warden.getByText("Nothing to review.")).toBeVisible();
 
-  await expect(birch.getByRole("heading", { name: "You're banned from Stroll" })).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "You're banned from Eden" })).toBeVisible();
   await expect(birch.getByText("Threatening people")).toBeVisible();
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
 });

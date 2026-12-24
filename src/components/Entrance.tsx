@@ -11,20 +11,20 @@ export function Entrance({ email }: { email: boolean }) {
   const [way, setWay] = useState<keyof typeof WAYS>("guest");
   if (!email) return <EntryForm />;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <div className="flex gap-1 rounded-full bg-soil p-1">
         {(Object.keys(WAYS) as (keyof typeof WAYS)[]).map((option) => (
           <button
             key={option}
             aria-pressed={way === option}
             onClick={() => setWay(option)}
-            className="h-11 flex-auto rounded-full px-3 font-semibold whitespace-nowrap aria-pressed:bg-petal aria-pressed:text-soil"
+            className="h-9 flex-auto rounded-full px-3 text-sm font-semibold whitespace-nowrap aria-pressed:bg-petal aria-pressed:text-soil"
           >
             {WAYS[option]}
           </button>
         ))}
       </div>
-      <p className="text-mist">
+      <p className="text-sm text-mist">
         {way === "guest"
           ? "Just pick a nickname. If you clear your cookies, you start over."
           : "Keep your nickname and friends on any device."}

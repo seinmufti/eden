@@ -11,7 +11,7 @@ import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
 import { VoicePanel } from "./VoicePanel";
 
-/** Whether we have an account, or "off" when this Stroll doesn't offer them. */
+/** Whether we have an account, or "off" when this Eden doesn't offer them. */
 export type Accounts = "member" | "guest" | "off";
 
 /** One conversation: a topic room or a match. */
@@ -81,21 +81,21 @@ export function RoomView({
 
   return (
     <main className="mx-auto flex h-svh w-full max-w-6xl flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         {start}
         {title && (
-          <span style={{ background: roomColor(title) }} className="rounded-2xl p-1.5 text-soil">
-            <RoomFlower people={members.length} limit={limit} className="size-9" />
+          <span style={{ background: roomColor(title) }} className="rounded-xl p-1 text-soil">
+            <RoomFlower people={members.length} limit={limit} className="size-7" />
           </span>
         )}
         <div className={kind === "match" ? "min-w-0 flex-1 basis-full sm:basis-0" : "min-w-0 flex-1"}>
-          <h1 className="flex items-center gap-3 font-display text-2xl font-bold">
-            {partner && <Bloom key={partner.id} name={partner.nickname} className="size-11 animate-pop" />}
+          <h1 className="flex items-center gap-2.5 font-display text-lg font-bold">
+            {partner && <Bloom key={partner.id} name={partner.nickname} className="size-8 animate-pop" />}
             <span className="truncate">{title ?? partner?.nickname ?? "Someone new"}</span>
           </h1>
         </div>
         {partner && (
-          <button onClick={() => setPerson(partner)} className="h-11 rounded-full border border-edge px-4 font-semibold hover:bg-edge">
+          <button onClick={() => setPerson(partner)} className="h-10 rounded-full border border-edge px-4 text-sm font-semibold hover:bg-edge">
             {accounts === "member" ? "Add, block or report" : "Block or report"}
           </button>
         )}
@@ -117,21 +117,21 @@ export function RoomView({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
           {(kind === "public" || (voice && !ended)) && (
-            <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl bg-bed p-4 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-60 lg:w-72">
+            <aside className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-bed p-3 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-56 lg:w-64">
               {voice && !ended && (
                 <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
               {kind === "public" && (
                 <section aria-label="People here">
-                  <h2 className="font-semibold">{members.length === 1 ? "Just you here" : `${members.length} here`}</h2>
+                  <h2 className="text-sm font-semibold">{members.length === 1 ? "Just you here" : `${members.length} here`}</h2>
                   <ul className="mt-1 flex flex-wrap gap-x-1 sm:flex-col">
                     {others.map((other) => (
                       <li key={other.id} className="min-w-0">
                         <button
                           onClick={() => setPerson(other)}
-                          className="flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-left hover:bg-edge"
+                          className="flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm text-left hover:bg-edge"
                         >
-                          <Bloom name={other.nickname} className="size-8" />
+                          <Bloom name={other.nickname} className="size-6" />
                           <span className="truncate">{other.nickname}</span>
                           {blocked.has(other.id) && <span className="text-mist"> (blocked)</span>}
                         </button>

@@ -36,7 +36,7 @@ export function VoicePanel({
   roomId: string;
   me: string;
   direct: boolean;
-  /** False until Stroll has let us into the room, which voice depends on. */
+  /** False until Eden has let us into the room, which voice depends on. */
   ready: boolean;
   hidden: ReadonlySet<string>;
   onPerson: (person: Person) => void;
@@ -200,7 +200,7 @@ export function VoicePanel({
     };
   }, [direct, join, leave]);
 
-  const button = "h-11 rounded-full px-5 font-semibold";
+  const button = "h-9 rounded-full px-4 text-sm font-semibold";
   const strong = `${button} bg-bloom text-soil hover:bg-bloom-bright`;
   const quiet = `${button} border border-edge hover:bg-edge`;
 
@@ -235,7 +235,7 @@ export function VoicePanel({
         )}
       </div>
       {state === "off" && !direct && !error && (
-        <p className="text-sm text-mist">You join listening. Nobody hears you until you turn on your mic.</p>
+        <p className="text-xs text-mist">You join listening. Nobody hears you until you turn on your mic.</p>
       )}
       {settingUp && <MicSettings onClose={() => setSettingUp(false)} />}
       {error && (
@@ -250,18 +250,18 @@ export function VoicePanel({
               <button
                 disabled={speaker.id === me}
                 onClick={() => onPerson(speaker)}
-                className={`flex max-w-full items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left enabled:hover:bg-edge ${
+                className={`flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-left text-sm enabled:hover:bg-edge ${
                   speaker.speaking && !hidden.has(speaker.id) ? "bg-edge" : ""
                 }`}
               >
                 <Bloom
                   name={speaker.nickname}
-                  className={`size-9 ${speaker.speaking && !hidden.has(speaker.id) ? "animate-talk" : ""} ${
+                  className={`size-7 ${speaker.speaking && !hidden.has(speaker.id) ? "animate-talk" : ""} ${
                     speaker.muted || hidden.has(speaker.id) ? "opacity-50" : ""
                   }`}
                 />
                 <span className="truncate font-medium">{speaker.id === me ? "You" : speaker.nickname}</span>
-                <span className="shrink-0 text-sm text-mist">
+                <span className="shrink-0 text-xs text-mist">
                   {hidden.has(speaker.id) ? "blocked" : speaker.muted ? "listening" : speaker.speaking ? "speaking" : "mic on"}
                 </span>
               </button>

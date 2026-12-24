@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
-// Deployed, Stroll lives at nordlyssolutions.com/stroll: the Nordlys site passes that
-// path to this app. Locally it stays at the root. Set STROLL_BASE_PATH to override.
-const BASE_PATH = process.env.STROLL_BASE_PATH ?? (process.env.VERCEL ? "/stroll" : "");
+// Deployed, Eden lives at nordlyssolutions.com/eden: the Nordlys site passes that
+// path to this app. Locally it stays at the root. Set EDEN_BASE_PATH to override.
+const BASE_PATH = process.env.EDEN_BASE_PATH ?? (process.env.VERCEL ? "/eden" : "");
 
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
@@ -13,9 +13,9 @@ const nextConfig: NextConfig = {
     return [
       // The deployment's own bare address opens the app too.
       { source: "/", destination: BASE_PATH, permanent: false, basePath: false as const },
-      // The app was called Eden at first, and lived there.
-      { source: "/eden", destination: BASE_PATH, permanent: true, basePath: false as const },
-      { source: "/eden/:path*", destination: `${BASE_PATH}/:path*`, permanent: true, basePath: false as const },
+      // The app was called Stroll for a moment, and lived there.
+      { source: "/stroll", destination: BASE_PATH, permanent: false, basePath: false as const },
+      { source: "/stroll/:path*", destination: `${BASE_PATH}/:path*`, permanent: false, basePath: false as const },
     ];
   },
   async headers() {

@@ -40,7 +40,7 @@ test("register with a code, then log out", async ({ browser }) => {
   await expect(page.getByText("Hi, Fern.")).toBeVisible();
   await expect(page.getByText(`Logged in as ${email}`)).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter Eden" })).toBeVisible();
   await first.close();
 });
 

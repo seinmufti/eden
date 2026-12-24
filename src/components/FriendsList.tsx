@@ -12,8 +12,8 @@ export function FriendsList() {
   const [removing, setRemoving] = useState<string | null>(null);
 
   return (
-    <section aria-label="Friends" className="flex flex-col gap-4">
-      <h2 className="font-display text-3xl font-bold">Friends</h2>
+    <section aria-label="Friends" className="flex flex-col gap-3">
+      <h2 className="font-display text-xl font-bold">Friends</h2>
       <FriendRequests
         requests={friends?.requests ?? []}
         onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
@@ -23,8 +23,8 @@ export function FriendsList() {
       )}
       <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
         {friends?.friends.map((friend) => (
-          <li key={friend.id} className="flex items-center gap-3 py-2">
-            <Bloom name={friend.nickname} className={`size-11 ${friend.online ? "" : "opacity-40"}`} />
+          <li key={friend.id} className="flex items-center gap-3 py-1.5">
+            <Bloom name={friend.nickname} className={`size-9 ${friend.online ? "" : "opacity-40"}`} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{friend.nickname}</p>
               <p className="truncate text-sm text-mist">

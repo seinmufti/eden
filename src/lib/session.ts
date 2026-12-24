@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { BASE_PATH } from "./base-path";
 
-const COOKIE = "stroll_session";
+const COOKIE = "eden_session";
 const YEAR = 60 * 60 * 24 * 365;
 
 export const keyedHash = (purpose: string, value: string) =>
@@ -23,7 +23,7 @@ export async function startSession(id: string) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    // Other apps share this domain, so keep it to Stroll's own pages.
+    // Other apps share this domain, so keep it to Eden's own pages.
     path: BASE_PATH || "/",
     maxAge: YEAR,
   });

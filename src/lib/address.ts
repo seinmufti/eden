@@ -3,7 +3,7 @@ import { keyedHash } from "./session";
 
 /**
  * Off unless ADDRESS_BANS=on. Vercel sets this header, and it is the visitor's
- * own address even though Stroll is reached through the Nordlys site. If hosting
+ * own address even though Eden is reached through the Nordlys site. If hosting
  * changes, check that again: banning a shared address would lock out everyone.
  */
 export function hashAddress(request: Request) {

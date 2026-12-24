@@ -14,7 +14,7 @@ export async function call<T = unknown>(user: string | null, fn: string, ...args
 export const newUser = async () => randomUUID() as string;
 
 export const enter = (id: string, nickname = "Fern", ipHash: string | null = null) =>
-  call<string>(null, "enter_stroll", id, nickname, ipHash);
+  call<string>(null, "enter_eden", id, nickname, ipHash);
 
 /** Adds a guest directly, so tests don't trip the limit on new arrivals. */
 export async function newGuest(nickname = "Fern") {

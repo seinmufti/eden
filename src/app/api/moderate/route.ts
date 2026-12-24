@@ -8,7 +8,7 @@ const fail = (error: string, status: number) => Response.json({ error }, { statu
 
 /** The database functions check that the caller is an admin. */
 export async function POST(request: Request) {
-  if (missingEnv().length) return fail("Stroll isn't set up yet.", 503);
+  if (missingEnv().length) return fail("Eden isn't set up yet.", 503);
   const body = await request.json().catch(() => null);
   if (!Number.isInteger(body?.report)) return fail("Unknown report.", 400);
   const id = await readSession();

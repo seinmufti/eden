@@ -15,7 +15,7 @@ export type MicSettings = {
 
 export type MicLevel = { level: number; threshold: number; open: boolean };
 
-const KEY = "stroll_mic";
+const KEY = "eden_mic";
 export const QUIETEST = -80;
 export const LOUDEST = -10;
 export const DEFAULT_MIC: MicSettings = {

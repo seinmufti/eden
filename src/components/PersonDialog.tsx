@@ -75,7 +75,7 @@ export function PersonDialog({
     );
   }
 
-  const button = "h-12 rounded-full px-5 font-semibold disabled:opacity-60";
+  const button = "h-11 rounded-full px-5 font-semibold disabled:opacity-60";
   const quiet = `${button} border border-edge hover:bg-edge`;
   const strong = `${button} bg-bloom text-soil hover:bg-bloom-bright`;
 
@@ -88,11 +88,11 @@ export function PersonDialog({
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="person-name"
-      className="m-auto max-h-[calc(100svh-2rem)] w-[min(26rem,calc(100svw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto max-h-[calc(100svh-2rem)] w-[min(22rem,calc(100svw-2rem))] rounded-3xl bg-bed text-petal backdrop:bg-black/60"
     >
-      <div className="flex flex-col gap-4 p-6">
-        <Bloom name={person.nickname} className="size-20" />
-        <h2 id="person-name" className="font-display text-2xl font-semibold break-words">
+      <div className="flex flex-col gap-3 p-5">
+        <Bloom name={person.nickname} className="size-14" />
+        <h2 id="person-name" className="font-display text-xl font-semibold break-words">
           {step === "report" ? `Report ${person.nickname}` : person.nickname}
         </h2>
 

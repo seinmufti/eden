@@ -7,15 +7,15 @@ import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
 import { captureOptions, micSettings } from "@/lib/mic";
 import type { MatchCounts, MatchMode } from "@/lib/types";
-import { Stroller } from "./Bloom";
+import { Bloom } from "./Bloom";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
 const COUNT_MS = 5000;
 const MAX_INTERESTS = 5;
 
-const strong = "h-12 rounded-full bg-bloom px-6 font-bold text-soil hover:bg-bloom-bright disabled:opacity-60";
-const quiet = "h-12 rounded-full border border-edge px-5 font-semibold hover:bg-edge disabled:opacity-60";
+const strong = "h-10 rounded-full bg-bloom px-5 text-sm font-bold text-soil hover:bg-bloom-bright disabled:opacity-60";
+const quiet = "h-10 rounded-full border border-edge px-5 text-sm font-semibold hover:bg-edge disabled:opacity-60";
 
 type Stage = { at: "start" } | { at: "waiting" } | { at: "matched"; room: string };
 
@@ -52,23 +52,18 @@ function Count({ counts, mode }: { counts: MatchCounts | null; mode: MatchMode }
   );
 }
 
-/** You out for a walk, with company that keeps changing until someone turns up. */
+/** You, and a flower that keeps changing until someone turns up. */
 function Searching({ nickname }: { nickname: string }) {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setTurn((current) => current + 1), 1500);
+    const timer = setInterval(() => setTurn((current) => current + 1), 900);
     return () => clearInterval(timer);
   }, []);
   return (
-    <div>
-      <div className="flex items-end gap-3 pl-2">
-        <Stroller name={nickname} walking className="h-[min(13rem,30svh)]" />
-        <Stroller name={STRANGERS[turn % STRANGERS.length]} walking className="h-[min(13rem,30svh)] opacity-50" />
-      </div>
-      <svg viewBox="0 0 464 8" aria-hidden="true" className="mt-1 w-full text-edge">
-        <path d="M4 4H460" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeDasharray="24 20" className="animate-path" />
-      </svg>
+    <div className="flex items-center gap-4">
+      <Bloom name={nickname} className="size-[min(6rem,24svh)] animate-turn" />
+      <Bloom key={turn} name={STRANGERS[turn % STRANGERS.length]} className="size-[min(6rem,24svh)] animate-pop opacity-60" />
     </div>
   );
 }
@@ -100,7 +95,7 @@ export function Meet({
     else if (data) {
       setError(null);
       setStage({ at: "matched", room: data });
-    } else setError(error ? "Having trouble reaching Stroll. Still trying." : null);
+    } else setError(error ? "Having trouble reaching Eden. Still trying." : null);
   });
 
   const counts = useCounts(stage.at === "start");
@@ -119,7 +114,7 @@ export function Meet({
     };
   }, [waiting]);
 
-  // Going to another page inside Stroll also has to stop the search or the match.
+  // Going to another page inside Eden also has to stop the search or the match.
   const abandon = useEffectEvent(() => {
     if (stage.at === "waiting") void call("stop_matching");
     if (stage.at === "matched") void call("leave_room", { room: stage.room });
@@ -196,13 +191,13 @@ export function Meet({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-[min(2rem,4svh)] px-6 py-[min(4rem,6svh)]">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-[min(1.5rem,4svh)] px-6 py-[min(4rem,6svh)]">
       {waiting ? (
         <>
           <Searching nickname={nickname} />
           <div role="status" className="flex flex-col gap-3">
-            <h1 className="font-display text-5xl font-extrabold">Looking for someone…</h1>
-            <p className="text-lg text-mist">
+            <h1 className="font-display text-3xl font-bold">Looking for someone…</h1>
+            <p className="text-mist">
               {mode === "voice" ? "Your mic turns on when you're matched." : "This page changes as soon as someone turns up."}
             </p>
           </div>
@@ -221,9 +216,9 @@ export function Meet({
             event.preventDefault();
             void start();
           }}
-          className="flex flex-col gap-8"
+          className="flex flex-col gap-5"
         >
-          <h1 className="font-display text-5xl font-extrabold">Meet someone</h1>
+          <h1 className="font-display text-3xl font-bold">Meet someone</h1>
           {!voice && (
             <p className="text-mist">
               <Count counts={counts} mode="text" />
@@ -234,7 +229,7 @@ export function Meet({
             {(["voice", "text"] as const).map((option) => (
               <label
                 key={option}
-                className="flex min-h-20 cursor-pointer items-center gap-3 rounded-3xl border-2 border-edge px-4 py-3 sm:px-5 has-checked:border-bloom has-checked:bg-bed"
+                className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-edge px-4 py-2 has-checked:border-bloom has-checked:bg-bed"
               >
                 <input
                   type="radio"
@@ -244,7 +239,7 @@ export function Meet({
                   className="size-5 shrink-0 accent-bloom"
                 />
                 <span>
-                  <span className="block text-lg font-semibold">{option === "voice" ? "Voice" : "Text"}</span>
+                  <span className="block font-semibold">{option === "voice" ? "Voice" : "Text"}</span>
                   <span className="block text-sm text-mist tabular-nums">
                     <Count counts={counts} mode={option} />
                   </span>
@@ -260,7 +255,7 @@ export function Meet({
               onChange={(event) => setInterests(event.target.value)}
               maxLength={140}
               placeholder="music, football"
-              className="h-12 rounded-full border border-edge bg-bed px-5 placeholder:text-mist"
+              className="h-11 rounded-full border border-edge bg-bed px-4 placeholder:text-mist"
             />
           </label>
           {error && (

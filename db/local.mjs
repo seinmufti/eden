@@ -38,7 +38,7 @@ async function stopLeftover(dir) {
  * @param {{ savedIn?: string, port?: number }} [options]
  */
 export async function startPostgres({ savedIn, port } = {}) {
-  const dir = savedIn ?? mkdtempSync(join(tmpdir(), "stroll-pg-"));
+  const dir = savedIn ?? mkdtempSync(join(tmpdir(), "eden-pg-"));
   if (savedIn) await stopLeftover(dir);
   port ??= await freePort();
   const server = new EmbeddedPostgres({

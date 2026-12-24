@@ -61,7 +61,7 @@ test("a topic room: listen first, then speak, mute, block and leave", async ({ g
 
 test("mic settings: a threshold nothing passes, and changes during a call", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  await birch.evaluate(() => localStorage.setItem("stroll_mic", JSON.stringify({ auto: false, threshold: 0 })));
+  await birch.evaluate(() => localStorage.setItem("eden_mic", JSON.stringify({ auto: false, threshold: 0 })));
   for (const page of [ash, birch]) {
     await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
     await page.getByRole("button", { name: "Join voice" }).click();

@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "stroll",
+      "name": "eden",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -11,7 +11,7 @@
       "port": 3000
     },
     {
-      "name": "stroll-local",
+      "name": "eden-local",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",

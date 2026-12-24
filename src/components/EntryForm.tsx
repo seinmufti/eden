@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
-import { Stroller } from "./Bloom";
+import { Bloom } from "./Bloom";
 import { cleanNickname, NICKNAME_MAX } from "@/lib/nickname";
 
 export function EntryForm() {
@@ -31,7 +31,7 @@ export function EntryForm() {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const problem = await enter().catch(() => "Can't reach Stroll. Check your connection and try again.");
+    const problem = await enter().catch(() => "Can't reach Eden. Check your connection and try again.");
     if (problem) {
       setError(problem);
       setBusy(false);
@@ -43,18 +43,18 @@ export function EntryForm() {
   const ready = nickname.trim() && ageConfirmed;
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <Stroller key={nickname} name={nickname} className="h-[min(10rem,24svh)] animate-pop self-center" />
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <Bloom key={nickname} name={nickname} className="size-[min(5rem,20svh)] animate-pop self-center" />
       <label className="flex flex-col gap-2">
         <span className="font-medium">Nickname</span>
-        <span className="text-mist">Every name gets its own walker.</span>
+        <span className="text-sm text-mist">Every name grows its own flower.</span>
         <input
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
           maxLength={NICKNAME_MAX}
           autoComplete="off"
           required
-          className="h-12 rounded-full border border-edge bg-soil px-5 text-lg"
+          className="h-11 rounded-full border border-edge bg-soil px-4 text-base"
         />
       </label>
       <label className="flex cursor-pointer items-center gap-3">
@@ -74,9 +74,9 @@ export function EntryForm() {
       )}
       <button
         disabled={!ready || busy}
-        className="h-14 rounded-full bg-bloom px-6 text-lg font-bold text-soil transition-colors hover:bg-bloom-bright disabled:cursor-not-allowed disabled:bg-edge disabled:text-mist"
+        className="h-11 rounded-full bg-bloom px-6 font-bold text-soil transition-colors hover:bg-bloom-bright disabled:cursor-not-allowed disabled:bg-edge disabled:text-mist"
       >
-        {busy ? "Entering…" : "Start strolling"}
+        {busy ? "Entering…" : "Enter Eden"}
       </button>
     </form>
   );

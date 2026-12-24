@@ -26,7 +26,7 @@ export function TopicRoom({
       title={name}
       limit={limit}
       start={
-        <Link href="/" className="flex h-11 items-center rounded-full border border-edge px-4 font-semibold hover:bg-edge">
+        <Link href="/" className="flex h-10 items-center rounded-full border border-edge px-4 text-sm font-semibold hover:bg-edge">
           All rooms
         </Link>
       }

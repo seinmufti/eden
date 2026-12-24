@@ -6,8 +6,8 @@ const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Stroll",
-  description: "Take a stroll and meet someone new. Rooms and random one-to-one chats.",
+  title: "Eden",
+  description: "Meet someone new. Rooms and random one-to-one chats.",
 };
 
 export const viewport: Viewport = {

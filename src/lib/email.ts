@@ -28,8 +28,8 @@ export async function sendCode(to: string, code: string) {
     body: JSON.stringify({
       from: process.env.EMAIL_FROM,
       to: [to],
-      subject: `${code} is your Stroll code`,
-      text: `Your Stroll code is ${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email.`,
+      subject: `${code} is your Eden code`,
+      text: `Your Eden code is ${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email.`,
     }),
     signal: AbortSignal.timeout(10_000),
   });

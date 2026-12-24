@@ -24,7 +24,7 @@ export const test = base.extend<{ guest: NewGuest }>({
       await page.goto("/");
       await page.getByLabel("Nickname").fill(nickname);
       await page.getByLabel("I'm 18 or older").check();
-      await page.getByRole("button", { name: "Start strolling" }).click();
+      await page.getByRole("button", { name: "Enter Eden" }).click();
       await expect(page.getByRole("link", { name: "Meet someone" })).toBeVisible();
       return page;
     });
