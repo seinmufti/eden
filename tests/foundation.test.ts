@@ -17,7 +17,7 @@ async function privateMatch() {
     "insert into rooms (kind, match_mode) values ('match', 'text') returning id",
   );
   const room = rows[0].id as string;
-  await pool.query("insert into room_members values ($1, $2), ($1, $3)", [room, a, b]);
+  await pool.query("insert into room_members (room_id, user_id) values ($1, $2), ($1, $3)", [room, a, b]);
   await pool.query(
     "insert into messages (room_id, user_id, author_name, body) values ($1, $2, 'Ash', 'hi')",
     [room, a],

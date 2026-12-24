@@ -8,28 +8,35 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "dev:local": "node dev/local.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "embedded-postgres": "17.12.0-beta.19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "pg": "^8.23.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
   }
 }

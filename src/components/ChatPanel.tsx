@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { Message, Person } from "@/lib/types";
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+const GROUP_MS = 5 * 60_000;
+const startsGroup = (message: Message, previous?: Message) =>
+  !previous ||
+  previous.user_id !== message.user_id ||
+  Date.parse(message.created_at) - Date.parse(previous.created_at) > GROUP_MS;
+
+export function ChatPanel({
+  messages,
+  me,
+  closed,
+  empty,
+  onSend,
+  onPerson,
+}: {
+  messages: Message[];
+  me: string;
+  closed: boolean;
+  empty: string;
+  onSend: (body: string) => Promise<string | null>;
+  onPerson: (person: Person) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+
+  useEffect(() => {
+    if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
+  }, [messages]);
+
+  async function submit() {
+    const body = draft.trim();
+    if (!body || sending) return;
+    setSending(true);
+    atBottom.current = true;
+    const problem = await onSend(body).catch(() => "Not sent. Check your connection and try again.");
+    setError(problem);
+    // Keep anything typed while the message was on its way.
+    if (!problem) setDraft((current) => (current === draft ? "" : current));
+    setSending(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    void submit();
+  }
+
+  return (
+    <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={list}
+        role="log"
+        tabIndex={0}
+        aria-label="Messages"
+        onScroll={({ currentTarget: box }) => {
+          atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        }}
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+      >
+        {messages.length === 0 && <p className="text-mist">{empty}</p>}
+        {messages.map((message, index) => (
+          <div key={message.id} className={startsGroup(message, messages[index - 1]) ? "mt-4 first:mt-0" : "mt-1"}>
+            {startsGroup(message, messages[index - 1]) && (
+              <p className="flex items-baseline gap-2">
+                {message.user_id && message.user_id !== me ? (
+                  <button
+                    onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
+                    className="font-semibold hover:underline"
+                  >
+                    {message.author_name}
+                  </button>
+                ) : (
+                  <span className={message.user_id === me ? "font-semibold text-bloom" : "font-semibold"}>
+                    {message.author_name}
+                  </span>
+                )}
+                <time dateTime={message.created_at} className="text-sm text-mist">
+                  {time(message.created_at)}
+                </time>
+              </p>
+            )}
+            <p dir="auto" className="max-w-prose break-words whitespace-pre-wrap">
+              {message.body}
+            </p>
+          </div>
+        ))}
+      </div>
+      {!closed && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+          className="border-t border-edge p-3 sm:px-6"
+        >
+          {error && (
+            <p role="alert" className="mb-2 text-bloom">
+              {error}
+            </p>
+          )}
+          <div className="flex items-end gap-2">
+            <textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+              maxLength={2000}
+              rows={1}
+              dir="auto"
+              aria-label="Message"
+              placeholder="Write a message"
+              className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-lg border border-edge bg-bed px-4 py-3 placeholder:text-mist"
+            />
+            <button
+              disabled={!draft.trim() || sending}
+              className="h-12 rounded-lg bg-bloom px-5 font-semibold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+            >
+              Send
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

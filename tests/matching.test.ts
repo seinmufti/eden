@@ -1,0 +1,74 @@
+import { afterAll, beforeEach, expect, it } from "vitest";
+import { call, newGuest, pool } from "./db";
+
+afterAll(() => pool.end());
+beforeEach(() => pool.query("delete from match_queue"));
+
+const find = (user: string, mode = "text", interests: string[] = []) =>
+  call<string | null>(user, "find_match", mode, interests);
+const membersOf = async (room: string) =>
+  (await pool.query("select user_id from room_members where room_id = $1", [room])).rows.map((r) => r.user_id);
+
+it("pairs two people and tells both the same room", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  expect(await find(a)).toBeNull();
+  const room = await find(b);
+  expect(room).toBeTruthy();
+  expect(await find(a)).toBe(room);
+  expect((await membersOf(room!)).sort()).toEqual([a, b].sort());
+});
+
+it("pairs 50 people joining at once into 25 separate pairs", async () => {
+  const people = await Promise.all(Array.from({ length: 50 }, () => newGuest()));
+  await Promise.all(people.map((p) => find(p)));
+  const rooms = await Promise.all(people.map((p) => find(p)));
+  expect(rooms.every(Boolean)).toBe(true);
+  const unique = [...new Set(rooms)];
+  expect(unique.length).toBe(25);
+  for (const room of unique) expect((await membersOf(room!)).length).toBe(2);
+});
+
+it("keeps voice and text apart", async () => {
+  await find(await newGuest(), "voice");
+  expect(await find(await newGuest(), "text")).toBeNull();
+});
+
+it("prefers shared interests, then the longest wait", async () => {
+  const [first, musical, seeker, anyone] = await Promise.all([1, 2, 3, 4].map(() => newGuest()));
+  await find(first);
+  await pool.query("insert into match_queue (user_id, mode, interests) values ($1, 'text', '{music}')", [musical]);
+  expect(await membersOf((await find(seeker, "text", [" Music "]))!)).toContain(musical);
+  expect(await membersOf((await find(anyone))!)).toContain(first);
+});
+
+it("never pairs blocked people, in either direction", async () => {
+  for (const flip of [false, true]) {
+    await pool.query("delete from match_queue");
+    const [a, b] = [await newGuest(), await newGuest()];
+    await call(flip ? b : a, "block_person", flip ? a : b);
+    await find(a);
+    expect(await find(b)).toBeNull();
+  }
+});
+
+it("doesn't hand back the person you just left", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  await find(a);
+  const room = await find(b);
+  await call(a, "leave_room", room);
+  expect(await find(a)).toBeNull();
+  expect(await find(b)).toBeNull();
+  await pool.query("update rooms set ended_at = now() - interval '3 minutes' where id = $1", [room]);
+  expect(await find(b)).toBeTruthy();
+});
+
+it("skips people who stopped waiting or closed their tab", async () => {
+  const [quit, gone, me] = [await newGuest(), await newGuest(), await newGuest()];
+  await find(quit);
+  await call(quit, "stop_matching");
+  await pool.query(
+    "insert into match_queue (user_id, mode, last_seen) values ($1, 'text', now() - interval '10 minutes')",
+    [gone],
+  );
+  expect(await find(me)).toBeNull();
+});

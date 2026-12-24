@@ -1,14 +1,11 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
+import { BlockedPeople } from "@/components/BlockedPeople";
 import { EntryForm } from "@/components/EntryForm";
 import { missingEnv } from "@/lib/env";
-import { createClient } from "@/lib/supabase/server";
-
-type Status = {
-  nickname: string;
-  is_admin: boolean;
-  ban: { reason: string; expires_at: string | null } | null;
-};
+import type { Person } from "@/lib/types";
+import { getVisitor } from "@/lib/visitor";
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -50,16 +47,7 @@ async function HomeContent() {
     );
   }
 
-  const supabase = await createClient();
-  const { data: session } = await supabase.auth.getClaims();
-  const signedIn = Boolean(session?.claims);
-
-  let status: Status | null = null;
-  if (signedIn) {
-    const { data, error } = await supabase.rpc("my_status");
-    if (error) throw new Error(`my_status failed: ${error.message}`);
-    status = data;
-  }
+  const { supabase, id, status } = await getVisitor();
 
   if (status?.ban) {
     const until = status.ban.expires_at;
@@ -85,34 +73,60 @@ async function HomeContent() {
           </p>
         </div>
         <div className="rounded-2xl bg-bed p-6 sm:p-8">
-          <EntryForm signedIn={signedIn} />
+          <EntryForm signedIn={id !== null} />
         </div>
       </main>
     );
   }
 
-  const { data: rooms, error } = await supabase
-    .from("rooms")
-    .select("id, name, topic")
-    .eq("kind", "public")
-    .order("created_at")
-    .order("name");
+  const [{ data, error }, { data: blocks }] = await Promise.all([
+    supabase.rpc("list_rooms"),
+    supabase.rpc("my_blocks"),
+  ]);
   if (error) throw new Error(`Loading rooms failed: ${error.message}`);
+  const rooms = data as { id: string; name: string; topic: string | null; people: number }[];
+  const blocked = (blocks ?? []) as Person[];
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-16">
-      <h1 className="font-display text-4xl font-semibold break-words">Welcome, {status.nickname}</h1>
-      <section className="flex flex-col gap-4">
-        <h2 className="font-display text-2xl font-semibold">Rooms</h2>
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-12 px-6 py-12">
+      <div className="flex flex-col gap-6">
+        <p className="text-lg break-words text-mist">
+          Hi, {status.nickname}.
+          {status.is_admin && (
+            <>
+              {" "}
+              <Link href="/admin" className="text-petal underline">
+                Review reports
+              </Link>
+            </>
+          )}
+        </p>
+        <Link
+          href="/meet"
+          className="rounded-2xl bg-bloom px-8 py-10 font-display text-4xl font-semibold text-soil transition-colors hover:bg-bloom-bright sm:text-5xl"
+        >
+          Meet someone
+        </Link>
+      </div>
+      <section className="flex flex-col gap-2">
+        <h1 className="font-display text-2xl font-semibold">Rooms</h1>
         <ul className="divide-y divide-edge">
           {rooms.map((room) => (
-            <li key={room.id} className="py-4">
-              <p className="font-medium">{room.name}</p>
-              <p className="text-mist">{room.topic}</p>
+            <li key={room.id}>
+              <Link href={`/room/${room.id}`} className="group flex items-center justify-between gap-6 py-4">
+                <span className="min-w-0">
+                  <span className="block font-medium group-hover:underline">{room.name}</span>
+                  <span className="block text-mist">{room.topic}</span>
+                </span>
+                <span className={room.people ? "shrink-0" : "shrink-0 text-mist"}>
+                  {room.people ? `${room.people} here` : "Empty"}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
       </section>
+      {blocked.length > 0 && <BlockedPeople people={blocked} />}
     </main>
   );
 }

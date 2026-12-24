@@ -1,0 +1,78 @@
+import { expect } from "@playwright/test";
+import { lookForText, pair, say, sql, test } from "./people";
+
+// Everything that uses the matching queue stays in this file: there is only
+// one queue, and tests in a file run one after another.
+
+test.beforeEach(() => sql("delete from match_queue"));
+
+test("strangers match, chat, press Next and never get the same person straight back", async ({ guest }) => {
+  const [ash, birch, cedar] = [await guest("Ash"), await guest("Birch"), await guest("Cedar")];
+  await pair(ash, birch);
+  await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
+  await say(ash, "hi stranger");
+  await expect(birch.getByText("hi stranger")).toBeVisible();
+
+  await ash.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(birch.getByText("This conversation has ended.")).toBeVisible();
+  await birch.getByRole("button", { name: "Next", exact: true }).click();
+  for (const page of [ash, birch]) await expect(page.getByText("Looking for someone…")).toBeVisible();
+
+  await lookForText(cedar);
+  await expect(cedar.getByRole("heading", { name: "Ash" })).toBeVisible();
+  await expect(birch.getByText("Looking for someone…")).toBeVisible();
+
+  await cedar.close();
+  await expect(ash.getByText("This conversation has ended.")).toBeVisible();
+});
+
+test("a report reaches an admin, whose ban takes effect at once", async ({ guest }) => {
+  const [ash, birch, warden] = [await guest("Ash"), await guest("Thorn"), await guest("Warden")];
+  await ash.goto("/admin");
+  await expect(ash.getByText("This page could not be found")).toBeVisible();
+
+  await pair(ash, birch);
+  await say(birch, "a nasty threat");
+  await expect(ash.getByText("a nasty threat")).toBeVisible();
+  await ash.getByRole("button", { name: "Block or report" }).click();
+  await ash.getByRole("button", { name: "Report", exact: true }).click();
+  await ash.getByLabel("Harassment or threats").check();
+  await ash.getByRole("button", { name: "Send report" }).click();
+  await expect(ash.getByText("Report sent.")).toBeVisible();
+
+  await sql("update profiles set is_admin = true where nickname = 'Warden'");
+  await warden.reload();
+  await warden.getByRole("link", { name: "Review reports" }).click();
+  await expect(warden.getByRole("heading", { name: "Thorn" })).toBeVisible();
+  await warden.getByText("Messages before the report (1)").click();
+  await expect(warden.getByText("a nasty threat")).toBeVisible();
+  await warden.getByLabel(/^Reason/).fill("Threatening people");
+  await warden.getByRole("button", { name: "Ban", exact: true }).click();
+  await expect(warden.getByText("Nothing to review.")).toBeVisible();
+
+  await expect(birch.getByRole("heading", { name: "You're banned from Eden" })).toBeVisible();
+  await expect(birch.getByText("Threatening people")).toBeVisible();
+  await expect(ash.getByText("This conversation has ended.")).toBeVisible();
+});
+
+test("fits a phone", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await ash.setViewportSize({ width: 375, height: 700 });
+  const fits = () => ash.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  expect(await fits()).toBe(true);
+  await ash.screenshot({ path: "test-results/phone-home.png" });
+  await ash.getByRole("link", { name: /Game Table/ }).click();
+  await birch.getByRole("link", { name: /Game Table/ }).click();
+  await say(birch, "Anyone else up late tonight?");
+  await expect(ash.getByText("Anyone else up late tonight?").last()).toBeVisible();
+  expect(await fits()).toBe(true);
+  await ash.screenshot({ path: "test-results/phone-room.png" });
+  await birch.screenshot({ path: "test-results/desktop-room.png" });
+  await pair(ash, birch);
+  await say(birch, "Hi there!");
+  await expect(ash.getByText("Hi there!")).toBeVisible();
+  expect(await fits()).toBe(true);
+  const name = await ash.getByRole("heading", { name: "Birch" }).boundingBox();
+  expect(name!.width).toBeGreaterThan(100);
+  await ash.screenshot({ path: "test-results/phone-match.png" });
+});

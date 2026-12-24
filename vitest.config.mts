@@ -5,4 +5,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globalSetup: "./tests/global-setup.ts",
   },
+  resolve: {
+    alias: { "@": new URL("./src", import.meta.url).pathname.replace(/^\/([A-Z]:)/i, "$1") },
+  },
 });

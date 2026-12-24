@@ -6,11 +6,12 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /**
- * Vercel sets this header itself, so visitors cannot spoof it there.
- * TODO before address bans go live: Eden is reached through the Nordlys site, so
- * confirm this is the visitor's address and not one shared by everybody.
+ * Off unless ADDRESS_BANS=on. Eden is reached through the Nordlys site, and if
+ * that makes everyone look like one address, banning it would lock out everyone.
+ * Turn it on only after checking that two visitors get different addresses.
  */
 function hashAddress(request: Request) {
+  if (process.env.ADDRESS_BANS !== "on") return null;
   const address = request.headers.get("x-forwarded-for")?.split(",")[0].trim();
   if (!address) return null;
   return createHmac("sha256", process.env.IP_HASH_SECRET!).update(address).digest("hex");
