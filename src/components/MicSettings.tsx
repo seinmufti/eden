@@ -86,7 +86,7 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="mic-title"
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto max-h-[calc(100svh-2rem)] w-[min(30rem,calc(100svw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-6 p-6">
         <h2 id="mic-title" className="font-display text-2xl font-bold">

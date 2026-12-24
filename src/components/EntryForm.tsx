@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
-import { Bloom } from "./Bloom";
+import { Stroller } from "./Bloom";
 import { cleanNickname, NICKNAME_MAX } from "@/lib/nickname";
 
 export function EntryForm() {
@@ -31,7 +31,7 @@ export function EntryForm() {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const problem = await enter().catch(() => "Can't reach Eden. Check your connection and try again.");
+    const problem = await enter().catch(() => "Can't reach Stroll. Check your connection and try again.");
     if (problem) {
       setError(problem);
       setBusy(false);
@@ -44,10 +44,10 @@ export function EntryForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <Bloom key={nickname} name={nickname} className="size-36 animate-pop self-center" />
+      <Stroller key={nickname} name={nickname} className="h-[min(10rem,24svh)] animate-pop self-center" />
       <label className="flex flex-col gap-2">
         <span className="font-medium">Nickname</span>
-        <span className="text-mist">Every name grows its own flower.</span>
+        <span className="text-mist">Every name gets its own walker.</span>
         <input
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
@@ -76,7 +76,7 @@ export function EntryForm() {
         disabled={!ready || busy}
         className="h-14 rounded-full bg-bloom px-6 text-lg font-bold text-soil transition-colors hover:bg-bloom-bright disabled:cursor-not-allowed disabled:bg-edge disabled:text-mist"
       >
-        {busy ? "Entering…" : "Enter Eden"}
+        {busy ? "Entering…" : "Start strolling"}
       </button>
     </form>
   );

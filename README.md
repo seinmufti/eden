@@ -1,4 +1,4 @@
-# Eden
+# Stroll
 
 Meet strangers: public topic rooms plus random 1-on-1 matching, by text and voice. Adults only.
 
@@ -10,7 +10,7 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 
 ## How it works
 
-- Browsers only talk to Eden's server. `src/app/api/call/route.ts` lists everything they may do.
+- Browsers only talk to Stroll's server. `src/app/api/call/route.ts` lists everything they may do.
 - The rules live in database functions (`db/migrations`), which check who is asking every time.
 - A guest is a signed cookie. Clearing cookies makes someone a new person.
 - Open rooms ask for news every two seconds.
@@ -19,7 +19,7 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 
 ## Hosting
 
-Eden is served at nordlyssolutions.com/eden. It is its own Vercel project, built with the base path `/eden`, and the `nordlys` repo passes that path to it (`src/data/hosted-routes.ts` and `src/proxy.ts` there). Locally it runs at the root.
+Stroll is served at nordlyssolutions.com/stroll. It is its own Vercel project, built with the base path `/stroll`, and the `nordlys` repo passes that path to it (`src/data/hosted-routes.ts` and `src/proxy.ts` there). Locally it runs at the root.
 
 It needs `DATABASE_URL` (any Postgres) and `SESSION_SECRET`; `.env.example` explains them all. It deploys with `vercel deploy --prod`. The database is Neon, added through Vercel, and `.env.local` points at that live database, so use `npm run dev:local` for trying things out.
 
@@ -27,7 +27,7 @@ After adding a file to `db/migrations`, apply it with `npm run db:migrate`.
 
 ### Make yourself a moderator
 
-Enter Eden, then find your row and set it on the database:
+Enter Stroll, then find your row and set it on the database:
 
 ```sql
 select id, nickname, created_at from profiles order by created_at desc limit 20;

@@ -18,7 +18,7 @@ export function Entrance({ email }: { email: boolean }) {
             key={option}
             aria-pressed={way === option}
             onClick={() => setWay(option)}
-            className="h-11 flex-1 rounded-full px-4 font-semibold aria-pressed:bg-petal aria-pressed:text-soil"
+            className="h-11 flex-auto rounded-full px-3 font-semibold whitespace-nowrap aria-pressed:bg-petal aria-pressed:text-soil"
           >
             {WAYS[option]}
           </button>

@@ -15,12 +15,28 @@
   --color-bloom-bright: #ffd970;
   --color-alert: #ffa48e;
 
-  --animate-turn: turn 24s linear infinite;
   --animate-talk: talk 0.7s ease-in-out infinite alternate;
   --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
-  @keyframes turn {
+  --animate-step: step 0.5s ease-in-out infinite alternate;
+  --animate-step-back: step 0.5s ease-in-out infinite alternate-reverse;
+  --animate-bob: bob 0.25s ease-in-out infinite alternate;
+  --animate-path: path 0.9s linear infinite;
+  @keyframes step {
+    from {
+      rotate: -26deg;
+    }
     to {
-      rotate: 360deg;
+      rotate: 26deg;
+    }
+  }
+  @keyframes bob {
+    to {
+      translate: 0 -4px;
+    }
+  }
+  @keyframes path {
+    to {
+      stroke-dashoffset: -44;
     }
   }
   @keyframes talk {

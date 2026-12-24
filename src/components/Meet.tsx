@@ -7,7 +7,7 @@ import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
 import { captureOptions, micSettings } from "@/lib/mic";
 import type { MatchCounts, MatchMode } from "@/lib/types";
-import { Bloom } from "./Bloom";
+import { Stroller } from "./Bloom";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
@@ -52,18 +52,23 @@ function Count({ counts, mode }: { counts: MatchCounts | null; mode: MatchMode }
   );
 }
 
-/** You, and a flower that keeps changing until someone turns up. */
+/** You out for a walk, with company that keeps changing until someone turns up. */
 function Searching({ nickname }: { nickname: string }) {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setTurn((current) => current + 1), 900);
+    const timer = setInterval(() => setTurn((current) => current + 1), 1500);
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="flex items-center gap-4">
-      <Bloom name={nickname} className="size-32 animate-turn sm:size-44" />
-      <Bloom key={turn} name={STRANGERS[turn % STRANGERS.length]} className="size-32 animate-pop opacity-60 sm:size-44" />
+    <div>
+      <div className="flex items-end gap-3 pl-2">
+        <Stroller name={nickname} walking className="h-[min(13rem,30svh)]" />
+        <Stroller name={STRANGERS[turn % STRANGERS.length]} walking className="h-[min(13rem,30svh)] opacity-50" />
+      </div>
+      <svg viewBox="0 0 464 8" aria-hidden="true" className="mt-1 w-full text-edge">
+        <path d="M4 4H460" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeDasharray="24 20" className="animate-path" />
+      </svg>
     </div>
   );
 }
@@ -95,7 +100,7 @@ export function Meet({
     else if (data) {
       setError(null);
       setStage({ at: "matched", room: data });
-    } else setError(error ? "Having trouble reaching Eden. Still trying." : null);
+    } else setError(error ? "Having trouble reaching Stroll. Still trying." : null);
   });
 
   const counts = useCounts(stage.at === "start");
@@ -114,7 +119,7 @@ export function Meet({
     };
   }, [waiting]);
 
-  // Going to another page inside Eden also has to stop the search or the match.
+  // Going to another page inside Stroll also has to stop the search or the match.
   const abandon = useEffectEvent(() => {
     if (stage.at === "waiting") void call("stop_matching");
     if (stage.at === "matched") void call("leave_room", { room: stage.room });
@@ -191,7 +196,7 @@ export function Meet({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-[min(2rem,4svh)] px-6 py-[min(4rem,6svh)]">
       {waiting ? (
         <>
           <Searching nickname={nickname} />

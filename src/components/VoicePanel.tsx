@@ -36,7 +36,7 @@ export function VoicePanel({
   roomId: string;
   me: string;
   direct: boolean;
-  /** False until Eden has let us into the room, which voice depends on. */
+  /** False until Stroll has let us into the room, which voice depends on. */
   ready: boolean;
   hidden: ReadonlySet<string>;
   onPerson: (person: Person) => void;
@@ -244,7 +244,7 @@ export function VoicePanel({
         </p>
       )}
       {speakers.length > 0 && (
-        <ul className="flex flex-wrap gap-2 lg:flex-col">
+        <ul className="flex flex-wrap gap-2 sm:flex-col">
           {speakers.map((speaker) => (
             <li key={speaker.id}>
               <button

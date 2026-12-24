@@ -2,18 +2,18 @@ import "server-only";
 import { DatabaseError, Pool } from "pg";
 
 // Survives hot reloads in development, which would otherwise leak connections.
-const store = globalThis as { edenPool?: Pool };
+const store = globalThis as { strollPool?: Pool };
 function pool() {
-  if (!store.edenPool) {
-    store.edenPool = new Pool({
+  if (!store.strollPool) {
+    store.strollPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 5,
       idleTimeoutMillis: 5_000,
       connectionTimeoutMillis: 10_000,
     });
-    store.edenPool.on("error", (error) => console.error("Idle database connection:", error.message));
+    store.strollPool.on("error", (error) => console.error("Idle database connection:", error.message));
   }
-  return store.edenPool;
+  return store.strollPool;
 }
 
 /**
@@ -25,7 +25,7 @@ export async function callAs<T>(userId: string | null, fn: string, ...args: unkn
   // One statement, so the identity is set and used in the same transaction and
   // is gone again before anyone else gets this connection.
   const { rows } = await pool().query(
-    `with caller as materialized (select set_config('eden.me', $1, true))
+    `with caller as materialized (select set_config('stroll.me', $1, true))
      select public.${fn}(${list}) as result from caller`,
     [userId ?? "", ...args],
   );

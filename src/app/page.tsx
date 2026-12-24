@@ -2,7 +2,7 @@ import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Account } from "@/components/Account";
-import { Bloom } from "@/components/Bloom";
+import { Bloom, Stroller, Wordmark } from "@/components/Bloom";
 import { BlockedPeople } from "@/components/BlockedPeople";
 import { Entrance } from "@/components/Entrance";
 import { FriendsList } from "@/components/FriendsList";
@@ -36,7 +36,7 @@ async function HomeContent() {
   const missing = missingEnv();
   if (missing.length) {
     return (
-      <Notice title="Eden isn't set up yet">
+      <Notice title="Stroll isn't set up yet">
         <p className="text-mist">
           {process.env.NODE_ENV === "development"
             ? "Copy .env.example to .env.local and fill in:"
@@ -59,7 +59,7 @@ async function HomeContent() {
   if (status?.ban) {
     const until = status.ban.expires_at;
     return (
-      <Notice title="You're banned from Eden">
+      <Notice title="You're banned from Stroll">
         <p>{status.ban.reason}</p>
         <p className="text-mist">
           {until
@@ -72,12 +72,12 @@ async function HomeContent() {
 
   if (!visitor || !status) {
     return (
-      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-6 py-16 md:grid-cols-2 md:gap-20">
+      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-6 px-5 py-8 sm:grid-cols-2 sm:gap-10 lg:gap-20">
         <div className="flex flex-col gap-5">
-          <h1 className="font-display text-8xl font-extrabold tracking-tight text-bloom md:text-[10rem] md:leading-none">
-            Eden
+          <h1>
+            <Wordmark className="text-[min(7rem,27svw)] leading-[1.2] text-bloom sm:text-[min(9rem,15svw)]" />
           </h1>
-          <p className="max-w-sm text-2xl">Meet someone new. Drop into a room or get paired with a stranger.</p>
+          <p className="max-w-sm text-xl text-balance sm:text-2xl">Go for a wander and meet someone new, in a room or one on one.</p>
         </div>
         <div className="rounded-[2rem] bg-bed p-6 sm:p-8">
           <Entrance email={emailIsSetUp()} />
@@ -95,6 +95,7 @@ async function HomeContent() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 px-5 py-10 sm:px-6">
       <div className="flex flex-col gap-6">
+        <Wordmark className="text-5xl leading-[1.15] text-bloom" />
         <p className="flex items-center gap-3 font-display text-2xl font-semibold">
           <Bloom name={status.nickname} className="size-12" />
           <span className="min-w-0 break-words">Hi, {status.nickname}.</span>
@@ -108,8 +109,11 @@ async function HomeContent() {
           href="/meet"
           className="group relative flex min-h-56 items-end overflow-hidden rounded-[2rem] bg-bloom p-7 font-display text-5xl leading-none font-extrabold text-soil transition-colors hover:bg-bloom-bright sm:min-h-64 sm:p-9 sm:text-7xl"
         >
-          <Bloom name="juniper" className="absolute -top-12 -right-12 size-44 transition-[rotate] duration-700 group-hover:rotate-45 sm:size-72" />
-          <Bloom name="moss" tone={2} className="absolute top-5 right-44 size-20 transition-[rotate] duration-700 group-hover:-rotate-45 sm:right-72 sm:size-28" />
+          <svg viewBox="0 0 600 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" className="absolute inset-0 size-full">
+            <path d="M-40 290C160 170 300 300 440 215S560 90 660 70" fill="none" stroke="#f0aa1c" strokeWidth="64" />
+          </svg>
+          <Stroller name="juniper" shoes="#0f2419" className="absolute top-3 right-3 h-28 sm:top-5 sm:right-10 sm:h-52" />
+          <Stroller name="moss" tone={2} shoes="#ff7d5c" className="absolute top-3 right-28 h-20 sm:top-14 sm:right-56 sm:h-36" />
           <span className="relative">Meet someone</span>
         </Link>
       </div>

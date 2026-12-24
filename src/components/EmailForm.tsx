@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { NICKNAME_MAX } from "@/lib/nickname";
-import { Bloom } from "./Bloom";
+import { Stroller } from "./Bloom";
 
 type Step = "email" | "code" | "nickname";
 
@@ -34,7 +34,7 @@ export function EmailForm() {
       if (response.ok) return answer as { needsNickname?: boolean; done?: boolean };
       setError(answer.error);
     } catch {
-      setError("Can't reach Eden. Check your connection and try again.");
+      setError("Can't reach Stroll. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export function EmailForm() {
       )}
       {step === "nickname" && (
         <>
-          <Bloom key={nickname} name={nickname} className="size-36 animate-pop self-center" />
+          <Stroller key={nickname} name={nickname} className="h-[min(10rem,24svh)] animate-pop self-center" />
           <label className="flex flex-col gap-2">
             <span className="font-medium">Nickname</span>
             <span className="text-mist">You&apos;re new here. What should people call you?</span>

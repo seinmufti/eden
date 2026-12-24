@@ -88,7 +88,7 @@ export function PersonDialog({
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="person-name"
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto max-h-[calc(100svh-2rem)] w-[min(26rem,calc(100svw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-4 p-6">
         <Bloom name={person.nickname} className="size-20" />

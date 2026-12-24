@@ -123,7 +123,7 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
         )}
 
         {live && busy.length === 0 && matches.length === 0 && (
-          <p className="text-mist">It&apos;s quiet. Join a room and others will see you here.</p>
+          <p className="text-mist">It&apos;s quiet out. Join a room and others will see you here.</p>
         )}
       </aside>
     </div>

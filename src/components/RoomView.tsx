@@ -11,7 +11,7 @@ import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
 import { VoicePanel } from "./VoicePanel";
 
-/** Whether we have an account, or "off" when this Eden doesn't offer them. */
+/** Whether we have an account, or "off" when this Stroll doesn't offer them. */
 export type Accounts = "member" | "guest" | "off";
 
 /** One conversation: a topic room or a match. */
@@ -80,7 +80,7 @@ export function RoomView({
   }
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-6xl flex-col">
+    <main className="mx-auto flex h-svh w-full max-w-6xl flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         {start}
         {title && (
@@ -115,16 +115,16 @@ export function RoomView({
           {problem}
         </p>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
           {(kind === "public" || (voice && !ended)) && (
-            <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl bg-bed p-4 mx-3 lg:mt-2 lg:mr-6 lg:ml-0 lg:mb-5 lg:max-h-none lg:w-72">
+            <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl bg-bed p-4 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-60 lg:w-72">
               {voice && !ended && (
                 <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
               {kind === "public" && (
                 <section aria-label="People here">
                   <h2 className="font-semibold">{members.length === 1 ? "Just you here" : `${members.length} here`}</h2>
-                  <ul className="mt-1 flex flex-wrap gap-x-1 lg:flex-col">
+                  <ul className="mt-1 flex flex-wrap gap-x-1 sm:flex-col">
                     {others.map((other) => (
                       <li key={other.id} className="min-w-0">
                         <button
