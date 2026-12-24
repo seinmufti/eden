@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { call } from "@/lib/call";
 import { explain } from "@/lib/errors";
+import { Bloom } from "./Bloom";
 import type { Person } from "@/lib/types";
 
 const REASONS = [
@@ -19,12 +20,18 @@ export function PersonDialog({
   person,
   roomId,
   blocked,
+  friendship,
+  onFriend,
   onBlockedChange,
   onClose,
 }: {
   person: Person;
   roomId: string;
   blocked: boolean;
+  /** "guest" when we have no account ourselves, null when adding friends isn't possible at all. */
+  friendship: "none" | "sent" | "asked" | "friends" | "guest" | null;
+  /** Sends or accepts a friend request. Returns what went wrong, or null. */
+  onFriend: () => Promise<string | null>;
   onBlockedChange: (blocked: boolean) => void;
   onClose: () => void;
 }) {
@@ -68,7 +75,7 @@ export function PersonDialog({
     );
   }
 
-  const button = "h-12 rounded-lg px-5 font-semibold disabled:opacity-60";
+  const button = "h-12 rounded-full px-5 font-semibold disabled:opacity-60";
   const quiet = `${button} border border-edge hover:bg-edge`;
   const strong = `${button} bg-bloom text-soil hover:bg-bloom-bright`;
 
@@ -81,21 +88,38 @@ export function PersonDialog({
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="person-name"
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-[2rem] bg-bed text-petal backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-4 p-6">
+        <Bloom name={person.nickname} className="size-20" />
         <h2 id="person-name" className="font-display text-2xl font-semibold break-words">
           {step === "report" ? `Report ${person.nickname}` : person.nickname}
         </h2>
 
         {step === "menu" && (
           <>
+            {!blocked && (friendship === "none" || friendship === "asked") && (
+              <button
+                className={strong}
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(await onFriend());
+                  setBusy(false);
+                }}
+              >
+                {friendship === "none" ? "Add friend" : "Accept friend request"}
+              </button>
+            )}
+            {friendship === "sent" && <p role="status">Friend request sent.</p>}
+            {friendship === "friends" && <p role="status">You&apos;re friends.</p>}
+            {friendship === "guest" && <p>Register on the home page to add friends.</p>}
             <p className="text-mist">
               {blocked
                 ? "You've blocked them. You don't see or hear them, and you won't be matched."
                 : "Blocking hides them from you and stops you being matched. They aren't told."}
             </p>
-            <button className={strong} disabled={busy} onClick={toggleBlock}>
+            <button className={blocked ? strong : quiet} disabled={busy} onClick={toggleBlock}>
               {blocked ? "Unblock" : "Block"}
             </button>
             <button className={quiet} onClick={() => setStep("report")}>
@@ -107,7 +131,7 @@ export function PersonDialog({
         {step === "report" && (
           <form onSubmit={report} className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-mist">What happened? Moderators also get a copy of the recent messages here.</legend>
+              <legend className="mb-2 text-mist">What happened? The recent messages here are saved with your report.</legend>
               {REASONS.map((option) => (
                 <label key={option} className="flex cursor-pointer items-center gap-3 py-1">
                   <input
@@ -130,7 +154,7 @@ export function PersonDialog({
                 onChange={(event) => setDetails(event.target.value)}
                 maxLength={900}
                 rows={3}
-                className="rounded-lg border border-edge bg-soil px-4 py-3"
+                className="rounded-2xl border border-edge bg-soil px-4 py-3"
               />
             </label>
             <button className={strong} disabled={busy}>
@@ -141,7 +165,7 @@ export function PersonDialog({
 
         {step === "sent" && (
           <>
-            <p role="status">Report sent. A moderator will look at it.</p>
+            <p role="status">Report sent. Thanks for telling us.</p>
             {!blocked && (
               <button className={strong} disabled={busy} onClick={toggleBlock}>
                 Block them too
@@ -151,7 +175,7 @@ export function PersonDialog({
         )}
 
         {error && (
-          <p role="alert" className="text-bloom">
+          <p role="alert" className="text-alert">
             {error}
           </p>
         )}

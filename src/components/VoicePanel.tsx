@@ -1,9 +1,12 @@
 "use client";
 
-import type { Room } from "livekit-client";
+import type { LocalAudioTrack, Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
+import { captureOptions, GateProcessor, micSettings, onMicChange } from "@/lib/mic";
 import type { Person } from "@/lib/types";
+import { Bloom } from "./Bloom";
+import { MicSettings } from "./MicSettings";
 
 type Speaker = Person & { muted: boolean; speaking: boolean };
 type State = "off" | "connecting" | "on" | "reconnecting";
@@ -12,6 +15,11 @@ const micProblem = (error: unknown) =>
   error instanceof DOMException && error.name === "NotAllowedError"
     ? "Your browser is blocking the microphone. Allow it in the address bar, then try again."
     : "We couldn't use your microphone. Check that it's plugged in and not in use.";
+
+const ownTrack = (room: Room | null) =>
+  [...(room?.localParticipant.audioTrackPublications.values() ?? [])][0]?.audioTrack as LocalAudioTrack | undefined;
+
+const captureKey = () => JSON.stringify(captureOptions(micSettings()));
 
 /**
  * Voice for one room. Topic rooms start as listen-only; a match (`direct`)
@@ -36,6 +44,7 @@ export function VoicePanel({
   const [state, setState] = useState<State>("off");
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [micOn, setMicOn] = useState(false);
+  const [settingUp, setSettingUp] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const room = useRef<Room | null>(null);
@@ -68,10 +77,34 @@ export function VoicePanel({
   const setMic = useCallback(async (on: boolean) => {
     setError(null);
     try {
-      await room.current?.localParticipant.setMicrophoneEnabled(on);
+      const live = room.current;
+      if (!live) return;
+      await live.localParticipant.setMicrophoneEnabled(on, captureOptions(micSettings()));
+      const track = ownTrack(live);
+      if (on && track && !track.getProcessor()) {
+        // Without the gate you are still heard, just with more background noise.
+        await track.setProcessor(new GateProcessor()).catch((cause) => console.error("Mic gate failed:", cause));
+      }
     } catch (cause) {
       setError(micProblem(cause));
     }
+  }, []);
+
+  // The gate follows its own settings. Another microphone or other clean-up
+  // needs a new recording, one change at a time.
+  useEffect(() => {
+    let used = captureKey();
+    let last: Promise<unknown> = Promise.resolve();
+    return onMicChange(() => {
+      const wanted = captureKey();
+      if (wanted === used) return;
+      used = wanted;
+      last = last
+        .then(async () => {
+          if (wanted === used) await ownTrack(room.current)?.restartTrack(captureOptions(micSettings()));
+        })
+        .catch((cause) => setError(micProblem(cause)));
+    });
   }, []);
 
   const join = useCallback(
@@ -100,9 +133,7 @@ export function VoicePanel({
         }
 
         setLogLevel("warn");
-        const live = new Room({
-          audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
+        const live = new Room();
         next = live;
         const refresh = () => {
           if (stale()) return;
@@ -169,7 +200,7 @@ export function VoicePanel({
     };
   }, [direct, join, leave]);
 
-  const button = "h-11 rounded-lg px-4 font-semibold";
+  const button = "h-11 rounded-full px-5 font-semibold";
   const strong = `${button} bg-bloom text-soil hover:bg-bloom-bright`;
   const quiet = `${button} border border-edge hover:bg-edge`;
 
@@ -194,6 +225,9 @@ export function VoicePanel({
             Leave voice
           </button>
         )}
+        <button className={quiet} onClick={() => setSettingUp(true)}>
+          Mic settings
+        </button>
         {needsTap && (
           <button className={strong} onClick={() => room.current?.startAudio()}>
             Turn on sound
@@ -203,8 +237,9 @@ export function VoicePanel({
       {state === "off" && !direct && !error && (
         <p className="text-sm text-mist">You join listening. Nobody hears you until you turn on your mic.</p>
       )}
+      {settingUp && <MicSettings onClose={() => setSettingUp(false)} />}
       {error && (
-        <p role="alert" className="text-bloom">
+        <p role="alert" className="text-alert">
           {error}
         </p>
       )}
@@ -215,10 +250,16 @@ export function VoicePanel({
               <button
                 disabled={speaker.id === me}
                 onClick={() => onPerson(speaker)}
-                className={`flex max-w-full items-center gap-2 rounded-lg px-3 py-2 text-left ring-2 enabled:hover:bg-edge ${
-                  speaker.speaking && !hidden.has(speaker.id) ? "ring-bloom" : "ring-transparent"
+                className={`flex max-w-full items-center gap-2 rounded-full py-1 pr-4 pl-1 text-left enabled:hover:bg-edge ${
+                  speaker.speaking && !hidden.has(speaker.id) ? "bg-edge" : ""
                 }`}
               >
+                <Bloom
+                  name={speaker.nickname}
+                  className={`size-9 ${speaker.speaking && !hidden.has(speaker.id) ? "animate-talk" : ""} ${
+                    speaker.muted || hidden.has(speaker.id) ? "opacity-50" : ""
+                  }`}
+                />
                 <span className="truncate font-medium">{speaker.id === me ? "You" : speaker.nickname}</span>
                 <span className="shrink-0 text-sm text-mist">
                   {hidden.has(speaker.id) ? "blocked" : speaker.muted ? "listening" : speaker.speaking ? "speaking" : "mic on"}

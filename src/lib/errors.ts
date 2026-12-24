@@ -7,6 +7,9 @@ const MESSAGES: Record<string, string> = {
   slow_down: "You're going too fast. Wait a few seconds and try again.",
   bad_message: "Messages need between 1 and 2,000 characters.",
   bad_reason: "Add a reason, and keep it short.",
+  need_account: "Register with your email first, then you can add friends.",
+  they_are_guest: "They're here as a guest. Only registered people can be friends.",
+  you_blocked_them: "You've blocked them. Unblock them first.",
   offline: "Can't reach Eden. Check your connection and try again.",
   already_resolved: "Someone already handled this report.",
 };

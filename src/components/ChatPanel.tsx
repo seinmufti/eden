@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Bloom } from "./Bloom";
 import type { Message, Person } from "@/lib/types";
 
 const time = (iso: string) =>
@@ -81,27 +82,39 @@ export function ChatPanel({
       >
         {messages.length === 0 && <p className="text-mist">{empty}</p>}
         {messages.map((message, index) => (
-          <div key={message.id} className={startsGroup(message, messages[index - 1]) ? "mt-4 first:mt-0" : "mt-1"}>
+          <div
+            key={message.id}
+            className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
+              startsGroup(message, messages[index - 1]) ? "mt-5 first:mt-0" : "mt-1"
+            }`}
+          >
             {startsGroup(message, messages[index - 1]) && (
-              <p className="flex items-baseline gap-2">
+              <p className="mb-1 flex max-w-full items-center gap-2">
                 {message.user_id && message.user_id !== me ? (
                   <button
                     onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
-                    className="font-semibold hover:underline"
+                    className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
                   >
-                    {message.author_name}
+                    <Bloom name={message.author_name} className="size-8" />
+                    <span className="truncate">{message.author_name}</span>
                   </button>
                 ) : (
-                  <span className={message.user_id === me ? "font-semibold text-bloom" : "font-semibold"}>
-                    {message.author_name}
+                  <span className="flex min-w-0 items-center gap-2 font-semibold">
+                    {message.user_id !== me && <Bloom name={message.author_name} className="size-8" />}
+                    <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
                   </span>
                 )}
-                <time dateTime={message.created_at} className="text-sm text-mist">
+                <time dateTime={message.created_at} className="shrink-0 text-sm text-mist">
                   {time(message.created_at)}
                 </time>
               </p>
             )}
-            <p dir="auto" className="max-w-prose break-words whitespace-pre-wrap">
+            <p
+              dir="auto"
+              className={`max-w-[min(85%,65ch)] rounded-3xl px-4 py-2.5 break-words whitespace-pre-wrap ${
+                message.user_id === me ? "bg-bloom text-soil" : "bg-bed"
+              }`}
+            >
               {message.body}
             </p>
           </div>
@@ -115,10 +128,10 @@ export function ChatPanel({
             event.preventDefault();
             void submit();
           }}
-          className="border-t border-edge p-3 sm:px-6"
+          className="p-3 pt-1 sm:px-6 sm:pb-5"
         >
           {error && (
-            <p role="alert" className="mb-2 text-bloom">
+            <p role="alert" className="mb-2 text-alert">
               {error}
             </p>
           )}
@@ -135,11 +148,11 @@ export function ChatPanel({
               dir="auto"
               aria-label="Message"
               placeholder="Write a message"
-              className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-lg border border-edge bg-bed px-4 py-3 placeholder:text-mist"
+              className="field-sizing-content max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-edge bg-bed px-5 py-3 placeholder:text-mist"
             />
             <button
               disabled={!draft.trim() || sending}
-              className="h-12 rounded-lg bg-bloom px-5 font-semibold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+              className="h-12 rounded-full bg-bloom px-6 font-bold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
             >
               Send
             </button>

@@ -12,11 +12,19 @@ export type Message = {
 
 export type RoomSummary = { id: string; name: string; people: number; limit: number };
 
+export type Friend = Person & { online: boolean; room: { id: string; name: string } | null };
+
+export type Friends = { friends: Friend[]; requests: Person[]; sent: string[] };
+
 export type MatchMode = "voice" | "text";
+
+export type MatchCounts = Record<MatchMode, { searching: number; chatting: number }>;
 
 export type Status = {
   nickname: string;
   is_admin: boolean;
+  /** Null for guests. */
+  email: string | null;
   ban: { reason: string; expires_at: string | null } | null;
 };
 

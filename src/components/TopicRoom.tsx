@@ -1,16 +1,20 @@
 import Link from "next/link";
-import { RoomView } from "./RoomView";
+import { RoomView, type Accounts } from "./RoomView";
 
 export function TopicRoom({
   id,
   name,
+  limit,
   me,
   voice,
+  accounts,
 }: {
   id: string;
   name: string;
+  limit: number;
   me: string;
   voice: boolean;
+  accounts: Accounts;
 }) {
   return (
     <RoomView
@@ -18,9 +22,11 @@ export function TopicRoom({
       kind="public"
       me={me}
       voice={voice}
+      accounts={accounts}
       title={name}
+      limit={limit}
       start={
-        <Link href="/" className="flex h-11 items-center rounded-lg border border-edge px-4 font-semibold hover:bg-edge">
+        <Link href="/" className="flex h-11 items-center rounded-full border border-edge px-4 font-semibold hover:bg-edge">
           All rooms
         </Link>
       }

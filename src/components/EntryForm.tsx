@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
+import { Bloom } from "./Bloom";
 import { cleanNickname, NICKNAME_MAX } from "@/lib/nickname";
 
 export function EntryForm() {
@@ -43,15 +44,17 @@ export function EntryForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      <Bloom key={nickname} name={nickname} className="size-36 animate-pop self-center" />
       <label className="flex flex-col gap-2">
         <span className="font-medium">Nickname</span>
+        <span className="text-mist">Every name grows its own flower.</span>
         <input
           value={nickname}
           onChange={(event) => setNickname(event.target.value)}
           maxLength={NICKNAME_MAX}
           autoComplete="off"
           required
-          className="h-12 rounded-lg border border-edge bg-soil px-4 text-base"
+          className="h-12 rounded-full border border-edge bg-soil px-5 text-lg"
         />
       </label>
       <label className="flex cursor-pointer items-center gap-3">
@@ -65,13 +68,13 @@ export function EntryForm() {
         <span>I&apos;m 18 or older</span>
       </label>
       {error && (
-        <p role="alert" className="text-bloom">
+        <p role="alert" className="text-alert">
           {error}
         </p>
       )}
       <button
         disabled={!ready || busy}
-        className="h-12 rounded-lg bg-bloom px-6 font-semibold text-soil transition-colors hover:bg-bloom-bright disabled:cursor-not-allowed disabled:bg-edge disabled:text-mist"
+        className="h-14 rounded-full bg-bloom px-6 text-lg font-bold text-soil transition-colors hover:bg-bloom-bright disabled:cursor-not-allowed disabled:bg-edge disabled:text-mist"
       >
         {busy ? "Entering…" : "Enter Eden"}
       </button>

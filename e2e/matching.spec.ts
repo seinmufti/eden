@@ -18,6 +18,9 @@ test("strangers match, chat, press Next and never get the same person straight b
   await birch.getByRole("button", { name: "Next", exact: true }).click();
   for (const page of [ash, birch]) await expect(page.getByText("Looking for someone…")).toBeVisible();
 
+  await cedar.goto("/meet");
+  await expect(cedar.getByText("2 searching")).toBeVisible();
+  await cedar.screenshot({ path: "test-results/meet.png" });
   await lookForText(cedar);
   await expect(cedar.getByRole("heading", { name: "Ash" })).toBeVisible();
   await expect(birch.getByText("Looking for someone…")).toBeVisible();

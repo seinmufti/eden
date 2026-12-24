@@ -28,3 +28,7 @@ export async function startSession(id: string) {
     maxAge: YEAR,
   });
 }
+
+export async function endSession() {
+  (await cookies()).delete({ name: COOKIE, path: BASE_PATH || "/" });
+}

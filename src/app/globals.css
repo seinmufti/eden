@@ -6,13 +6,39 @@
 }
 
 @theme {
-  --color-soil: #0e1d1f;
-  --color-bed: #16292b;
-  --color-edge: #2c4446;
-  --color-petal: #f1efe6;
-  --color-mist: #a9bcb8;
-  --color-bloom: #ff9b85;
-  --color-bloom-bright: #ffb3a1;
+  --color-soil: #0f2419;
+  --color-bed: #1a3727;
+  --color-edge: #34584a;
+  --color-petal: #fbf6e9;
+  --color-mist: #b1cabb;
+  --color-bloom: #ffc83d;
+  --color-bloom-bright: #ffd970;
+  --color-alert: #ffa48e;
+
+  --animate-turn: turn 24s linear infinite;
+  --animate-talk: talk 0.7s ease-in-out infinite alternate;
+  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+  @keyframes turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes talk {
+    from {
+      scale: 1;
+      rotate: -10deg;
+    }
+    to {
+      scale: 1.25;
+      rotate: 10deg;
+    }
+  }
+  @keyframes pop {
+    from {
+      scale: 0.6;
+      rotate: -40deg;
+    }
+  }
 }
 
 :root {
@@ -25,6 +51,15 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-bloom);
+  outline: 2px solid var(--color-petal);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

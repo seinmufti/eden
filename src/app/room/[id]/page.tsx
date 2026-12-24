@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TopicRoom } from "@/components/TopicRoom";
 import { callAs } from "@/lib/db";
+import { accountsFor } from "@/lib/email";
 import { voiceIsSetUp } from "@/lib/livekit";
 import type { RoomSummary } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
@@ -18,9 +19,19 @@ export default function RoomPage({ params }: PageProps<"/room/[id]">) {
 
 async function Room({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { id: me } = await requireVisitor();
+  const { id: me, status } = await requireVisitor();
   if (!UUID.test(id)) notFound();
   const room = (await callAs<RoomSummary[]>(me, "list_rooms")).find((r) => r.id === id);
   if (!room) notFound();
-  return <TopicRoom key={room.id} id={room.id} name={room.name} me={me} voice={voiceIsSetUp()} />;
+  return (
+    <TopicRoom
+      key={room.id}
+      id={room.id}
+      name={room.name}
+      limit={room.limit}
+      me={me}
+      voice={voiceIsSetUp()}
+      accounts={accountsFor(status)}
+    />
+  );
 }

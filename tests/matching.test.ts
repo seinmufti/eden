@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
-import { call, newGuest, pool } from "./db";
+import { call, matchedPair, newGuest, pool } from "./db";
 
 vi.mock("server-only", () => ({}));
 afterAll(() => pool.end());
@@ -80,4 +80,17 @@ it("skips people who stopped waiting or closed their tab", async () => {
     [gone],
   );
   expect(await find(me)).toBeNull();
+});
+
+it("counts the others who are searching or chatting, by kind", async () => {
+  await pool.query("delete from match_queue");
+  type Counts = Record<"voice" | "text", { searching: number; chatting: number }>;
+  const [a, b] = [await newGuest(), await newGuest()];
+  const before = await call<Counts>(a, "match_counts");
+  await call(a, "find_match", "voice", []);
+  await matchedPair("text");
+  expect((await call<Counts>(a, "match_counts")).voice.searching).toBe(0); // Not yourself.
+  const seen = await call<Counts>(b, "match_counts");
+  expect(seen.voice).toEqual({ searching: 1, chatting: before.voice.chatting });
+  expect(seen.text).toEqual({ searching: 0, chatting: before.text.chatting + 2 });
 });

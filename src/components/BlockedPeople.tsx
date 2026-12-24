@@ -22,14 +22,14 @@ export function BlockedPeople({ people }: { people: Person[] }) {
         {people.map((person) => (
           <li key={person.id} className="flex items-center justify-between gap-4">
             <span className="min-w-0 truncate">{person.nickname}</span>
-            <button onClick={() => unblock(person.id)} className="h-10 rounded-lg border border-edge px-4 hover:bg-edge">
+            <button onClick={() => unblock(person.id)} className="h-10 rounded-full border border-edge px-4 hover:bg-edge">
               Unblock
             </button>
           </li>
         ))}
       </ul>
       {failed && (
-        <p role="alert" className="mt-2 text-bloom">
+        <p role="alert" className="mt-2 text-alert">
           That didn&apos;t work. Try again in a moment.
         </p>
       )}

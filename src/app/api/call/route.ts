@@ -10,10 +10,15 @@ const ACTIONS = new Map([
   ["send_message", ["room", "body"]],
   ["set_typing", ["room", "typing"]],
   ["find_match", ["mode", "interests"]],
+  ["match_counts", []],
   ["stop_matching", []],
   ["block_person", ["user"]],
   ["unblock_person", ["user"]],
   ["my_blocks", []],
+  ["my_friends", []],
+  ["add_friend", ["user", "room"]],
+  ["accept_friend", ["user"]],
+  ["remove_friend", ["user"]],
   ["report_person", ["user", "room", "reason"]],
 ]);
 

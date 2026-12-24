@@ -59,6 +59,40 @@ test("a topic room: listen first, then speak, mute, block and leave", async ({ g
   await expect(voice(ash).getByRole("button", { name: /Birch/ })).toHaveCount(0);
 });
 
+test("mic settings: a threshold nothing passes, and changes during a call", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await birch.evaluate(() => localStorage.setItem("eden_mic", JSON.stringify({ auto: false, threshold: 0 })));
+  for (const page of [ash, birch]) {
+    await page.getByRole("link", { name: /Big Questions/ }).click();
+    await page.getByRole("button", { name: "Join voice" }).click();
+    await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
+  }
+  await birch.getByRole("button", { name: "Turn on mic" }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*mic on/ })).toBeVisible();
+  await ash.waitForTimeout(1500);
+  expect(await loudness(ash)).toBeLessThan(0.001);
+
+  await birch.getByRole("button", { name: "Mic settings" }).click();
+  await expect(birch.getByLabel("Sensitivity", { exact: true })).toBeVisible();
+  await birch.getByLabel("Automatic sensitivity").check();
+  await expect(birch.getByLabel("Sensitivity", { exact: true })).toHaveCount(0);
+  await expect(birch.getByText("Others would hear this.")).toBeVisible();
+  await birch.screenshot({ path: "test-results/mic-settings.png" });
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+
+  await birch.getByLabel("Noise suppression").uncheck();
+  await birch.getByRole("button", { name: "Done" }).click();
+  await birch.waitForTimeout(1500);
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+
+  await birch.getByRole("button", { name: "Mute", exact: true }).click();
+  await birch.getByRole("button", { name: "Mic settings" }).click();
+  await birch.getByLabel("Noise suppression").check();
+  await birch.getByRole("button", { name: "Done" }).click();
+  await ash.waitForTimeout(1500);
+  expect(await loudness(ash)).toBeLessThan(0.001);
+});
+
 test("a voice match connects by itself and hangs up on Next", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   for (const page of [ash, birch]) {

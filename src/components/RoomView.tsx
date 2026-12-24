@@ -3,10 +3,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
+import { useFriends } from "@/lib/useFriends";
 import { useRoom } from "@/lib/useRoom";
+import { Bloom, RoomFlower, roomColor } from "./Bloom";
 import { ChatPanel } from "./ChatPanel";
+import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
 import { VoicePanel } from "./VoicePanel";
+
+/** Whether we have an account, or "off" when this Eden doesn't offer them. */
+export type Accounts = "member" | "guest" | "off";
 
 /** One conversation: a topic room or a match. */
 export function RoomView({
@@ -14,7 +20,9 @@ export function RoomView({
   kind,
   me,
   voice,
+  accounts,
   title,
+  limit = 0,
   start,
   actions,
   whenEnded,
@@ -23,13 +31,17 @@ export function RoomView({
   kind: "public" | "match";
   me: string;
   voice: boolean;
+  accounts: Accounts;
   /** Left out for a match, which is titled with the other person's name. */
   title?: string;
+  /** How many people a topic room holds. */
+  limit?: number;
   start?: ReactNode;
   actions?: ReactNode;
   whenEnded?: ReactNode;
 }) {
   const { messages, members, connected, ended, problem, send, setTyping } = useRoom(roomId, kind);
+  const { friends, act } = useFriends(accounts !== "off");
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
 
@@ -50,6 +62,14 @@ export function RoomView({
   const others = members.filter(({ id }) => id !== me);
   const partner = kind === "match" ? others[0] : undefined;
 
+  function friendship(id: string) {
+    if (accounts === "off") return null;
+    if (accounts === "guest") return "guest";
+    if (friends?.friends.some((friend) => friend.id === id)) return "friends";
+    if (friends?.requests.some((request) => request.id === id)) return "asked";
+    return friends?.sent.includes(id) ? "sent" : "none";
+  }
+
   function changeBlocked(id: string, nowBlocked: boolean) {
     setBlocked((current) => {
       const next = new Set(current);
@@ -61,29 +81,43 @@ export function RoomView({
 
   return (
     <main className="mx-auto flex h-dvh w-full max-w-6xl flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-edge px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         {start}
+        {title && (
+          <span style={{ background: roomColor(title) }} className="rounded-2xl p-1.5 text-soil">
+            <RoomFlower people={members.length} limit={limit} className="size-9" />
+          </span>
+        )}
         <div className={kind === "match" ? "min-w-0 flex-1 basis-full sm:basis-0" : "min-w-0 flex-1"}>
-          <h1 className="truncate font-display text-xl font-semibold">
-            {title ?? partner?.nickname ?? "Someone new"}
+          <h1 className="flex items-center gap-3 font-display text-2xl font-bold">
+            {partner && <Bloom key={partner.id} name={partner.nickname} className="size-11 animate-pop" />}
+            <span className="truncate">{title ?? partner?.nickname ?? "Someone new"}</span>
           </h1>
         </div>
         {partner && (
-          <button onClick={() => setPerson(partner)} className="h-11 rounded-lg border border-edge px-4 font-semibold hover:bg-edge">
-            Block or report
+          <button onClick={() => setPerson(partner)} className="h-11 rounded-full border border-edge px-4 font-semibold hover:bg-edge">
+            {accounts === "member" ? "Add, block or report" : "Block or report"}
           </button>
         )}
         {actions}
       </header>
+      {friends && friends.requests.length > 0 && (
+        <div className="max-h-40 shrink-0 overflow-y-auto px-3 pb-3 sm:px-6">
+          <FriendRequests
+            requests={friends.requests}
+            onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
+          />
+        </div>
+      )}
 
       {problem ? (
-        <p role="alert" className="p-6 text-bloom">
+        <p role="alert" className="p-6 text-lg text-alert">
           {problem}
         </p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
           {(kind === "public" || (voice && !ended)) && (
-            <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto border-b border-edge p-4 lg:max-h-none lg:w-72 lg:border-b-0 lg:border-l">
+            <aside className="flex max-h-[40%] shrink-0 flex-col gap-4 overflow-y-auto rounded-3xl bg-bed p-4 mx-3 lg:mt-2 lg:mr-6 lg:ml-0 lg:mb-5 lg:max-h-none lg:w-72">
               {voice && !ended && (
                 <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
@@ -95,9 +129,10 @@ export function RoomView({
                       <li key={other.id} className="min-w-0">
                         <button
                           onClick={() => setPerson(other)}
-                          className="max-w-full truncate rounded-lg px-2 py-1.5 text-left hover:bg-edge"
+                          className="flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-left hover:bg-edge"
                         >
-                          {other.nickname}
+                          <Bloom name={other.nickname} className="size-8" />
+                          <span className="truncate">{other.nickname}</span>
                           {blocked.has(other.id) && <span className="text-mist"> (blocked)</span>}
                         </button>
                       </li>
@@ -124,7 +159,7 @@ export function RoomView({
               onPerson={setPerson}
             />
             {ended && (
-              <div role="status" className="flex flex-wrap items-center gap-4 border-t border-edge p-4 sm:px-6">
+              <div role="status" className="flex flex-wrap items-center gap-4 p-4 sm:px-6">
                 <p className="flex-1">This conversation has ended.</p>
                 {whenEnded}
               </div>
@@ -139,6 +174,8 @@ export function RoomView({
           person={person}
           roomId={roomId}
           blocked={blocked.has(person.id)}
+          friendship={friendship(person.id)}
+          onFriend={() => act("add_friend", { user: person.id, room: roomId })}
           onBlockedChange={(nowBlocked) => changeBlocked(person.id, nowBlocked)}
           onClose={() => setPerson(null)}
         />
