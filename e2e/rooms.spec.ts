@@ -8,9 +8,9 @@ test.beforeEach(() =>
 
 test("two people talk in a room and see each other come and go", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  await ash.getByRole("link", { name: /The Porch/ }).click();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
   await expect(ash.getByText("Just you here")).toBeVisible();
-  await birch.getByRole("link", { name: /The Porch/ }).click();
+  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
   await expect(ash.getByText("2 here")).toBeVisible();
 
   await ash.getByLabel("Message", { exact: true }).fill("hel");
@@ -35,14 +35,14 @@ test("two people talk in a room and see each other come and go", async ({ guest 
 
 test("the list shows names and places taken, and a full room says so", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  const room = ash.getByRole("link", { name: /Language Swap/ });
+  const room = ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Language Swap/ });
   await expect(room).toHaveText("Language Swap0/10 people");
   await sql(`with people as (
       insert into profiles (id, nickname, age_confirmed_at, created_at)
       select gen_random_uuid(), 'Filler', now(), now() - interval '1 hour' from generate_series(1, 9) returning id)
     insert into room_members (room_id, user_id) select r.id, p.id from rooms r, people p where r.name = 'Language Swap'`);
   try {
-    await birch.getByRole("link", { name: /Language Swap/ }).click();
+    await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Language Swap/ }).click();
     await expect(birch.getByText("10 here")).toBeVisible();
     await ash.reload();
     await expect(room).toHaveText("Language Swap10/10 people");
@@ -57,13 +57,20 @@ test("the list shows names and places taken, and a full room says so", async ({ 
 
 test("blocking hides someone in a room and can be undone", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  for (const page of [ash, birch]) await page.getByRole("link", { name: /Night Owls/ }).click();
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
   await say(birch, "annoying message");
   await expect(ash.getByText("annoying message")).toBeVisible();
   await ash.getByRole("log").getByRole("button", { name: "Birch" }).click();
   await ash.getByRole("button", { name: "Block", exact: true }).click();
   await expect(ash.getByText("annoying message")).toHaveCount(0);
   await say(birch, "still here");
+  const elsewhere = await guest("Cedar");
+  const live = elsewhere.getByRole("complementary", { name: "Live now" });
+  await expect(live.getByRole("link", { name: /Night Owls/ })).toContainText("Ash, Birch");
+  await elsewhere.screenshot({ path: "test-results/live.png" });
+  await elsewhere.setViewportSize({ width: 375, height: 740 });
+  await live.scrollIntoViewIfNeeded();
+  await elsewhere.screenshot({ path: "test-results/live-phone.png", fullPage: true });
   await say(ash, "peace");
   await expect(ash.getByText("peace")).toBeVisible();
   await expect(ash.getByText("still here")).toHaveCount(0);
@@ -77,7 +84,7 @@ test("blocking hides someone in a room and can be undone", async ({ guest }) => 
 test("voice stays out of sight until it is set up", async ({ guest }) => {
   test.skip(Boolean(process.env.LIVEKIT_URL), "LiveKit is set up");
   const ash = await guest("Ash");
-  await ash.getByRole("link", { name: /Big Questions/ }).click();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
   await expect(ash.getByText("Just you here")).toBeVisible();
   await expect(ash.getByRole("button", { name: "Join voice" })).toHaveCount(0);
   await ash.goto("/meet");

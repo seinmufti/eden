@@ -11,6 +11,7 @@ const ACTIONS = new Map([
   ["set_typing", ["room", "typing"]],
   ["find_match", ["mode", "interests"]],
   ["match_counts", []],
+  ["live_now", []],
   ["stop_matching", []],
   ["block_person", ["user"]],
   ["unblock_person", ["user"]],

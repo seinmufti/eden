@@ -54,7 +54,7 @@ test("guests register to keep their name, then become friends", async ({ guest, 
     await expect(page.getByText(`Logged in as ${emails[i]}`)).toBeVisible();
     await expect(page.getByText(`Hi, ${["Ash", "Birch"][i]}.`)).toBeVisible();
   }
-  for (const page of [ash, birch, cedar]) await page.getByRole("link", { name: /Greenhouse/ }).click();
+  for (const page of [ash, birch, cedar]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
   const here = (page: Page) => page.getByRole("region", { name: "People here" });
 
   await here(cedar).getByRole("button", { name: "Ash" }).click();

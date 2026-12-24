@@ -33,7 +33,7 @@ const loudness = (page: Page) =>
 test("a topic room: listen first, then speak, mute, block and leave", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   for (const page of [ash, birch]) {
-    await page.getByRole("link", { name: /Now Playing/ }).click();
+    await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Now Playing/ }).click();
     await page.getByRole("button", { name: "Join voice" }).click();
     await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
   }
@@ -63,7 +63,7 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   await birch.evaluate(() => localStorage.setItem("eden_mic", JSON.stringify({ auto: false, threshold: 0 })));
   for (const page of [ash, birch]) {
-    await page.getByRole("link", { name: /Big Questions/ }).click();
+    await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
     await page.getByRole("button", { name: "Join voice" }).click();
     await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
   }

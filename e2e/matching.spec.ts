@@ -65,8 +65,8 @@ test("fits a phone", async ({ guest }) => {
   const fits = () => ash.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   expect(await fits()).toBe(true);
   await ash.screenshot({ path: "test-results/phone-home.png" });
-  await ash.getByRole("link", { name: /Game Table/ }).click();
-  await birch.getByRole("link", { name: /Game Table/ }).click();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Game Table/ }).click();
+  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Game Table/ }).click();
   await say(birch, "Anyone else up late tonight?");
   await expect(ash.getByText("Anyone else up late tonight?").last()).toBeVisible();
   expect(await fits()).toBe(true);

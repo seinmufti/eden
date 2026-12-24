@@ -155,3 +155,27 @@ describe("voice", () => {
     expect(await call(voice.a, "voice_access", voice.room)).toBeNull();
   });
 });
+
+describe("live now", () => {
+  it("counts everyone once, names people in rooms and leaves out those you blocked", async () => {
+    type Live = { online: number; rooms: { id: string; people: number; names: string[] }[] };
+    const { rows } = await pool.query("insert into rooms (kind, name) values ('public', 'Live Test Room') returning id");
+    const room = rows[0].id as string;
+    try {
+      const [me, b, c, gone] = [await newGuest("Ash"), await newGuest("Birch"), await newGuest("Cedar"), await newGuest("Dill")];
+      await pool.query("update profiles set last_seen = now() - interval '1 hour' where id = any($1)", [[me, b, c, gone]]);
+      const count = async () => Number((await call<Live>(me, "live_now")).online);
+      const before = await count(); // Includes me from now on.
+      for (const id of [b, c, gone]) await call(id, "join_room", room);
+      await goStale(room, gone);
+      expect(await count()).toBe(before + 2);
+      await call(b, "live_now");
+      expect(await count()).toBe(before + 2);
+      await call(me, "block_person", c);
+      const seen = (await call<Live>(me, "live_now")).rooms.find((r) => r.id === room);
+      expect(seen).toMatchObject({ people: 2, names: ["Birch"] });
+    } finally {
+      await pool.query("delete from rooms where id = $1", [room]);
+    }
+  });
+});

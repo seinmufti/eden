@@ -2,10 +2,11 @@ import Link from "next/link";
 import { after, connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Account } from "@/components/Account";
-import { Bloom, RoomFlower, roomColor } from "@/components/Bloom";
+import { Bloom } from "@/components/Bloom";
 import { BlockedPeople } from "@/components/BlockedPeople";
 import { Entrance } from "@/components/Entrance";
 import { FriendsList } from "@/components/FriendsList";
+import { RoomsAndLive } from "@/components/RoomsAndLive";
 import { callAs } from "@/lib/db";
 import { emailIsSetUp } from "@/lib/email";
 import { missingEnv } from "@/lib/env";
@@ -92,7 +93,7 @@ async function HomeContent() {
   after(() => callAs(null, "clean_up_if_due"));
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-5 py-10 sm:px-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 px-5 py-10 sm:px-6">
       <div className="flex flex-col gap-6">
         <p className="flex items-center gap-3 font-display text-2xl font-semibold">
           <Bloom name={status.nickname} className="size-12" />
@@ -112,31 +113,7 @@ async function HomeContent() {
           <span className="relative">Meet someone</span>
         </Link>
       </div>
-      <section className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Rooms</h1>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-          {rooms.map((room) => (
-            <li key={room.id}>
-              <Link
-                href={`/room/${room.id}`}
-                style={{ background: roomColor(room.name) }}
-                className="group flex h-full min-h-44 flex-col rounded-3xl p-5 text-soil transition-transform hover:-translate-y-1 active:translate-y-0"
-              >
-                <RoomFlower
-                  people={room.people}
-                  limit={room.limit}
-                  className="mb-auto size-16 self-end transition-[rotate] duration-700 group-hover:rotate-90 sm:size-20"
-                />
-                <span className="mt-4 font-display text-xl leading-tight font-bold sm:text-2xl">{room.name}</span>
-                <span className="font-medium tabular-nums">
-                  {room.people}/{room.limit}
-                  <span className="sr-only"> people</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <RoomsAndLive rooms={rooms} />
       {status.email && <FriendsList />}
       {(status.email || emailIsSetUp()) && <Account email={status.email} />}
       {blocked.length > 0 && <BlockedPeople people={blocked} />}
