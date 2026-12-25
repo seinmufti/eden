@@ -6,10 +6,12 @@ import { useFriends } from "@/lib/useFriends";
 import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
 
-/** The friends section of the home page, for people with an account. */
+/** The friends section of the home page, for people with an account. Hidden while there is nothing to list. */
 export function FriendsList() {
   const { friends, problem, act } = useFriends();
   const [removing, setRemoving] = useState<string | null>(null);
+
+  if (!problem && !friends?.friends.length && !friends?.requests.length) return null;
 
   return (
     <section aria-label="Friends" className="flex flex-col gap-3">
@@ -18,9 +20,6 @@ export function FriendsList() {
         requests={friends?.requests ?? []}
         onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
       />
-      {friends?.friends.length === 0 && (
-        <p className="text-muted">Nobody yet. In a room or match, press someone&apos;s name to add them.</p>
-      )}
       <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
         {friends?.friends.map((friend) => (
           <li key={friend.id} className="flex items-center gap-3 py-1.5">

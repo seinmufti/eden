@@ -106,7 +106,6 @@ async function HomeContent() {
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-7 px-4 py-5 sm:gap-8 sm:px-8 sm:py-[min(2.25rem,4svh)]">
         <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
         {status.email && <FriendsList />}
-        {status.email && <p className="text-sm break-words text-muted">Logged in as {status.email}</p>}
         {!status.email && emailIsSetUp() && (
           <Link href="/register" className="flex items-center justify-between gap-4 rounded-2xl bg-paper p-4 font-semibold hover:bg-curb sm:px-6 sm:py-5">
             You&apos;re a guest. Create an account

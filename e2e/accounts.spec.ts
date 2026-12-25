@@ -55,7 +55,6 @@ test("register with a code, log out, then log in with a password", async ({ brow
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText(`Hi, ${name}.`)).toBeVisible();
-  await expect(page.getByText(`Logged in as ${email}`)).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
 
@@ -92,7 +91,6 @@ test("guests register for a username, then become friends", async ({ guest, brow
       await page.getByLabel("Username").fill(names[1]);
     }
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByText(`Logged in as ${emails[i]}`)).toBeVisible();
     await expect(page.getByText(`Hi, ${names[i]}.`)).toBeVisible();
   }
   for (const page of [ash, birch, cedar]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
@@ -138,7 +136,7 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await expect(phone.getByRole("region", { name: "Friends" }).getByText(names[0])).toBeVisible();
   await phone.getByRole("button", { name: `Remove ${names[0]}` }).click();
   await phone.getByRole("button", { name: `Really remove ${names[0]}` }).click();
-  await expect(phone.getByText("Nobody yet.")).toBeVisible();
+  await expect(phone.getByRole("region", { name: "Friends" })).toHaveCount(0);
   await phone.getByRole("button", { name: "Log out" }).click();
   await expect(phone.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await logIn(phone, names[1]);
