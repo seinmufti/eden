@@ -4,14 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "./base-path";
 import { call, callOnClose } from "./call";
 import { explain } from "./errors";
-import type { Member, Message } from "./types";
+import { every } from "./ticker";
+import type { Like, Member, Message } from "./types";
 
 const SYNC_MS = 2_000;
 const HIDDEN_SYNC_MS = 10_000;
 const KEEP_MESSAGES = 300;
 const TYPING_REPEAT_MS = 3_000; // The database forgets after six seconds.
 
-type Sync = { ended: boolean; members: Member[]; messages: Message[] };
+type Sync = { ended: boolean; members: Member[]; messages: Message[]; likes: Like[] };
 
 // Joining and leaving run strictly in order. Otherwise leaving a room and
 // coming straight back could land the "leave" after the "join".
@@ -31,6 +32,7 @@ function merge(current: Message[], incoming: Message[]) {
 
 export function useRoom(room: string, kind: "public" | "match") {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [likes, setLikes] = useState<ReadonlyMap<number, Like>>(new Map());
   const [members, setMembers] = useState<Member[]>([]);
   const [connected, setConnected] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -40,6 +42,9 @@ export function useRoom(room: string, kind: "public" | "match") {
   const typingSince = useRef(0);
   const typingCall = useRef<Promise<unknown>>(Promise.resolve());
 
+  // Goes up when a like of ours starts and ends, so a sync from before it can't undo it on screen.
+  const likeChanges = useRef(0);
+
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,11 +52,13 @@ export function useRoom(room: string, kind: "public" | "match") {
     // move it, because something from someone else may sit just before them.
     let after: number | null = null;
     let syncing = false;
+    let open = false; // Joined, and not ended.
 
     async function sync() {
       if (stopped || syncing) return;
       clearTimeout(timer);
       syncing = true;
+      const changes = likeChanges.current;
       const { data, error } = await call<Sync>("room_sync", { room, after });
       syncing = false;
       if (stopped) return;
@@ -65,8 +72,10 @@ export function useRoom(room: string, kind: "public" | "match") {
       if (data) {
         after = data.messages.at(-1)?.id ?? after;
         setMessages((current) => merge(current, data.messages));
+        if (changes === likeChanges.current) setLikes(new Map(data.likes.map((like) => [like.id, like])));
         setMembers(data.members);
         setEnded(data.ended);
+        open = !data.ended;
         if (data.ended) return; // Nothing more can happen in here.
       }
       timer = setTimeout(sync, document.hidden ? HIDDEN_SYNC_MS : SYNC_MS);
@@ -78,8 +87,14 @@ export function useRoom(room: string, kind: "public" | "match") {
       if (stopped) return;
       if (error === "not_active") location.assign(BASE_PATH || "/");
       else if (error) setProblem(explain(error));
-      else void sync();
+      else {
+        open = true;
+        void sync();
+      }
     });
+
+    // Browsers slow a background tab's timers to one a minute, which is late for a new message.
+    const stopTicking = every(HIDDEN_SYNC_MS, () => document.hidden && open && void sync());
 
     const onVisible = () => !document.hidden && after !== null && void sync();
     document.addEventListener("visibilitychange", onVisible);
@@ -87,6 +102,7 @@ export function useRoom(room: string, kind: "public" | "match") {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      stopTicking();
       document.removeEventListener("visibilitychange", onVisible);
       stopListening();
       // Matches are ended on purpose, by the Next and Stop buttons.
@@ -124,5 +140,20 @@ export function useRoom(room: string, kind: "public" | "match") {
     [room, kind],
   );
 
-  return { messages, members, connected, ended, problem, send, setTyping };
+  /** Shows at once. If it fails, the next sync puts it back. */
+  const like = useCallback(
+    async (message: number, liked: boolean) => {
+      likeChanges.current++;
+      setLikes((current) => {
+        const { count, mine } = current.get(message) ?? { count: 0, mine: false };
+        if (mine === liked) return current;
+        return new Map(current).set(message, { id: message, count: count + (liked ? 1 : -1), mine: liked });
+      });
+      await call("like_message", { room, message, liked });
+      likeChanges.current++;
+    },
+    [room],
+  );
+
+  return { messages, likes, like, members, connected, ended, problem, send, setTyping };
 }

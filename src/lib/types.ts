@@ -11,6 +11,9 @@ export type Message = {
   created_at: string;
 };
 
+/** How many people like a message, and whether we do. */
+export type Like = { id: number; count: number; mine: boolean };
+
 export type RoomSummary = { id: string; name: string; people: number; limit: number };
 
 export type Friend = Person & { guest: boolean; online: boolean; room: { id: string; name: string } | null };

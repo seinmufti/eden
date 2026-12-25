@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   // Lets phones on the same Wi-Fi open the development server.
   allowedDevOrigins: ["192.168.*.*"],
+  // Its badge would cover the emoji button. Errors still show.
+  devIndicators: false,
   // The browser tests build elsewhere, so they can run beside `npm run dev:local`.
   distDir: process.env.DIST_DIR || ".next",
   // For the addresses Next.js doesn't prefix itself: fetch calls and cookies.

@@ -5,6 +5,7 @@ import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
 import { useFriends } from "@/lib/useFriends";
 import { useRoom } from "@/lib/useRoom";
+import { useTabNotice } from "@/lib/useTabNotice";
 import { Face, roomColor } from "./Faces";
 import { ChatPanel } from "./ChatPanel";
 import { FriendRequests } from "./FriendRequests";
@@ -38,7 +39,7 @@ export function RoomView({
   actions?: ReactNode;
   whenEnded?: ReactNode;
 }) {
-  const { messages, members, connected, ended, problem, send, setTyping } = useRoom(roomId, kind);
+  const { messages, likes, like, members, connected, ended, problem, send, setTyping } = useRoom(roomId, kind);
   const { friends, act } = useFriends(accounts !== "off");
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
@@ -68,6 +69,7 @@ export function RoomView({
     () => messages.filter((message) => !message.user_id || !blocked.has(message.user_id)),
     [messages, blocked],
   );
+  useTabNotice(visible, me, kind === "match");
   const others = members.filter(({ id }) => id !== me);
   // Topic rooms are for talking out loud, with the text chat beside it.
   const stage = kind === "public" && voice;
@@ -169,6 +171,8 @@ export function RoomView({
             )}
             <ChatPanel
               messages={visible}
+              likes={likes}
+              onLike={like}
               me={me}
               closed={ended}
               empty={kind === "match" ? "You're both here. Say hello." : "It's quiet. Say something to start."}

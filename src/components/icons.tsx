@@ -51,3 +51,16 @@ export const EyeIcon = ({ className, off = false }: Props & { off?: boolean }) =
     {off && <path d="M3 3l18 18" />}
   </svg>
 );
+
+export const SmileIcon = ({ className }: Props) => (
+  <svg {...line} className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+  </svg>
+);
+
+export const HeartIcon = ({ className, filled = false }: Props & { filled?: boolean }) => (
+  <svg {...line} fill={filled ? "currentColor" : "none"} className={className}>
+    <path d="M20.840 4.610a5.500 5.500 0 0 0-7.780 0L12 5.670l-1.060-1.060a5.500 5.500 0 0 0-7.780 7.780L12 21.230l8.840-8.840a5.500 5.500 0 0 0 0-7.780z" />
+  </svg>
+);

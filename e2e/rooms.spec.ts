@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { say, sql, test } from "./people";
 
 // Each test uses its own room, because these run alongside the matching tests.
@@ -157,4 +157,54 @@ test("voice stays out of sight until it is set up", async ({ guest }) => {
   await expect(ash.getByRole("button", { name: "Join voice" })).toHaveCount(0);
   await ash.goto("/");
   await expect(ash.getByRole("link", { name: "Meet someone by voice" })).toHaveCount(0);
+});
+
+test("messages can be liked with the heart or a double click", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls|Game Table/ }).first().click();
+  const text = `Like me ${Date.now()}`;
+  await say(ash, text);
+  const row = (page: Page) => page.getByText(text, { exact: true }).locator("..");
+  await expect(row(ash)).toBeVisible();
+  await expect(row(ash).getByRole("button")).toHaveCount(0); // Not your own.
+  const heart = row(birch).getByRole("button", { name: /^Like/ });
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await expect(row(ash).getByRole("img", { name: "1 like" })).toBeVisible();
+  await birch.screenshot({ path: "test-results/likes-birch.png" });
+  await ash.setViewportSize({ width: 360, height: 640 });
+  await ash.screenshot({ path: "test-results/likes-ash-phone.png" });
+  await birch.waitForTimeout(2_500); // Still there after the next sync.
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await heart.click();
+  await expect(row(ash).getByRole("img")).toHaveCount(0);
+  await birch.getByText(text, { exact: true }).dblclick();
+  await expect(row(ash).getByRole("img", { name: "1 like" })).toBeVisible();
+});
+
+test("a background tab says how many messages came in", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  await say(ash, "before");
+  await expect(birch.getByText("before", { exact: true })).toBeVisible();
+  const hide = (hidden: boolean) =>
+    birch.evaluate((value) => {
+      Object.defineProperty(document, "hidden", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const icon = () => birch.evaluate(() => document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href);
+  const plain = await icon();
+  await hide(true);
+  await expect(birch).toHaveTitle("Stroll");
+  await say(ash, "one");
+  await expect(birch).toHaveTitle("(1) New message · Stroll");
+  await expect(ash.getByLabel("Message", { exact: true })).toHaveValue("");
+  await say(ash, "two");
+  await expect(birch).toHaveTitle("(2) New messages · Stroll");
+  await expect.poll(icon).toMatch(/^data:image\/svg/);
+  await hide(false);
+  await expect(birch).toHaveTitle("Stroll");
+  expect(await icon()).toBe(plain);
+  await expect(ash).toHaveTitle("Stroll");
 });
