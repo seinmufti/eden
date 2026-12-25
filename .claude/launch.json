@@ -9,15 +9,6 @@
         "dev"
       ],
       "port": 3000
-    },
-    {
-      "name": "stroll-local",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev:local"
-      ],
-      "port": 3000
     }
   ]
 }

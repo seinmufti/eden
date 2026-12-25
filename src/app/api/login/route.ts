@@ -18,12 +18,13 @@ export async function POST(request: Request) {
     return fail("Wrong username, email or password.", 400);
 
   const loginHash = keyedHash("login", login);
+  const address = hashAddress(request);
   const { result, user, password_hash } = await callAs<{ result: string; user?: string; password_hash?: string }>(
-    null, "start_login", login, loginHash, hashAddress(request),
+    null, "start_login", login, loginHash, address,
   );
   if (result === "slow_down") return fail("Too many tries. Wait 15 minutes, or reset your password.", 429);
   if (!(await checkPassword(body.password, password_hash)) || !user) return fail("Wrong username, email or password.", 400);
-  await callAs(null, "finish_login", loginHash);
+  await callAs(null, "finish_login", loginHash, address);
   await startSession(user);
   return Response.json({ done: true });
 }

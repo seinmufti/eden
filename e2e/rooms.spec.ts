@@ -138,6 +138,10 @@ test("blocking hides someone in a room and can be undone", async ({ guest }) => 
   await say(ash, "peace");
   await expect(ash.getByText("peace")).toBeVisible();
   await expect(ash.getByText("still here")).toHaveCount(0);
+  await say(birch, "one more"); // By the time it shows, "peace" would have too.
+  await expect(birch.getByText("one more")).toBeVisible();
+  await birch.waitForTimeout(3_000);
+  await expect(birch.getByText("peace")).toHaveCount(0);
 
   await ash.getByRole("link", { name: "All rooms" }).click();
   await ash.getByText("Blocked people (1)").click();

@@ -45,7 +45,7 @@ export function VoicePanel({
   roomId: string;
   me: string;
   direct: boolean;
-  /** False until Stroll has let us into the room, which voice depends on. */
+  /** False until Stroll has let us into the room and we know who we blocked. */
   ready: boolean;
   hidden: ReadonlySet<string>;
   /** Everyone in a topic room, in voice or not. Left out for a match. */
@@ -65,12 +65,27 @@ export function VoicePanel({
   const joined = useRef(false);
   const audio = useRef<HTMLDivElement>(null);
   const hiddenNow = useRef(hidden);
+  const listeners = useRef("everyone"); // Who LiveKit was last told may hear us.
+
+  /** LiveKit doesn't send our voice to people we blocked. */
+  const limitListeners = useCallback((live: Room | null) => {
+    if (!live) return;
+    const allowed = [...live.remoteParticipants.keys()].filter((id) => !hiddenNow.current.has(id));
+    const key = hiddenNow.current.size ? JSON.stringify(allowed.sort()) : "everyone";
+    if (listeners.current === key) return;
+    listeners.current = key;
+    live.localParticipant.setTrackSubscriptionPermissions(
+      hiddenNow.current.size === 0,
+      allowed.map((participantIdentity) => ({ participantIdentity, allowAll: true })),
+    );
+  }, []);
 
   const applyHidden = useCallback(() => {
     for (const participant of room.current?.remoteParticipants.values() ?? []) {
       participant.setVolume(hiddenNow.current.has(participant.identity) ? 0 : 1);
     }
-  }, []);
+    limitListeners(room.current);
+  }, [limitListeners]);
 
   useEffect(() => {
     hiddenNow.current = hidden;
@@ -181,6 +196,8 @@ export function VoicePanel({
           })
           .on(RoomEvent.TrackUnsubscribed, (track) => {
             for (const element of track.detach()) element.remove();
+            // After a block, LiveKit has already let go of the ones it took away.
+            for (const element of audio.current?.querySelectorAll("audio") ?? []) if (!element.srcObject) element.remove();
             refresh();
           })
           .on(RoomEvent.ParticipantConnected, refresh)
@@ -201,6 +218,7 @@ export function VoicePanel({
         await live.connect(pass.url, pass.token);
         if (stale()) return void live.disconnect();
         room.current = live;
+        listeners.current = "everyone"; // How every connection starts.
         talking.current = watchTalking(live, refresh);
         setState("on");
         refresh();

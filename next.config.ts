@@ -4,6 +4,27 @@ import type { NextConfig } from "next";
 // instead, set STROLL_BASE_PATH (like "/stroll") and change the cron path in vercel.json.
 const BASE_PATH = process.env.STROLL_BASE_PATH ?? "";
 
+// LiveKit Cloud answers on several addresses; a LiveKit of our own has just the one.
+const voiceHost = process.env.LIVEKIT_URL ? new URL(process.env.LIVEKIT_URL).host : "";
+const voice = ["*.livekit.cloud", ...(voiceHost && !voiceHost.endsWith(".livekit.cloud") ? [voiceHost] : [])];
+
+// What pages may load, and from where. Inline scripts have to be allowed, because
+// Next.js puts them in pages it builds ahead of time, where a nonce can't be used.
+const CONTENT_POLICY = [
+  "default-src 'self'",
+  // blob: and WebAssembly are for Krisp, which also asks integrations.livekit.io for its model.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  `connect-src 'self' data: blob: https://integrations.livekit.io ${voice.map((host) => `https://${host} wss://${host}`).join(" ")}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   // Lets phones on the same Wi-Fi open the development server.
@@ -36,6 +57,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          { key: "Content-Security-Policy", value: CONTENT_POLICY },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

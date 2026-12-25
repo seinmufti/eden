@@ -41,14 +41,25 @@ export function RoomView({
   const { friends, act } = useFriends(accounts !== "off");
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
+  const [knowsBlocked, setKnowsBlocked] = useState(false);
 
   useEffect(() => {
     let stopped = false;
-    void call<Person[]>("my_blocks").then(({ data }) => {
-      if (!stopped && data) setBlocked(new Set(data.map(({ id }) => id)));
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function load() {
+      const { data } = await call<Person[]>("my_blocks");
+      if (stopped) return;
+      if (!data) {
+        timer = setTimeout(load, 3_000);
+        return;
+      }
+      setBlocked(new Set(data.map(({ id }) => id)));
+      setKnowsBlocked(true);
+    }
+    void load();
     return () => {
       stopped = true;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -118,7 +129,7 @@ export function RoomView({
         <div className={`flex min-h-0 flex-1 flex-col ${stage ? "sm:flex-row" : "sm:flex-row-reverse"}`}>
           {stage && (
             <div className="flex max-h-[48%] min-h-0 min-w-0 flex-col sm:max-h-none sm:flex-1">
-              <VoicePanel roomId={roomId} me={me} direct={false} ready={connected} hidden={blocked} people={members} onPerson={setPerson} />
+              <VoicePanel roomId={roomId} me={me} direct={false} ready={connected && knowsBlocked} hidden={blocked} people={members} onPerson={setPerson} />
             </div>
           )}
           {!stage && (kind === "public" || (voice && !ended)) && (

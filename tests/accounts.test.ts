@@ -88,8 +88,14 @@ describe("email codes", () => {
     const email = newEmail();
     expect(await send(email)).toBe("ok");
     expect(await send(email)).toBe("slow_down");
-    for (let i = 0; i < 10; i++) expect(await send(newEmail(), "right", "one-visitor")).toBe("ok");
-    expect(await send(newEmail(), "right", "one-visitor")).toBe("slow_down");
+    const visitor = () => send(newEmail(), "right", "one-visitor");
+    const hourLater = () => pool.query("update email_sends set sent_at = sent_at - interval '61 minutes'");
+    for (let hour = 0; hour < 2; hour++) {
+      for (let i = 0; i < 5; i++) expect(await visitor()).toBe("ok");
+      expect(await visitor()).toBe("slow_down");
+      await hourLater();
+    }
+    expect(await visitor()).toBe("slow_down"); // Ten is all for one day.
     await pool.query("insert into email_sends (email) select 'x' from generate_series(1, 95)");
     expect(await send(newEmail())).toBe("busy");
   });
@@ -125,6 +131,89 @@ describe("passwords", () => {
     const visitor = randomUUID();
     for (let i = 0; i < 30; i++) expect(await start(newName(), visitor)).toBe("ok");
     expect(await start(newName(), visitor)).toBe("slow_down");
+  });
+
+  it("can't be used to lock someone out from another network", async () => {
+    const name = newName();
+    const start = async (ip: string) => (await call<{ result: string }>(null, "start_login", name, name, ip)).result;
+    for (let i = 0; i < 10; i++) expect(await start("stranger")).toBe("ok");
+    expect(await start("stranger")).toBe("slow_down");
+    expect(await start("home")).toBe("ok");
+    await call(null, "finish_login", name, "home");
+    expect(await start("stranger")).toBe("slow_down"); // Someone else getting in doesn't help them.
+  });
+});
+
+describe("sessions", () => {
+  const whose = (hash: string) => call<string | null>(null, "session_user_id", hash);
+  const start = async (user: string, old: string | null = null) => {
+    const hash = randomUUID();
+    await call(null, "start_session", user, hash, old);
+    return hash;
+  };
+
+  it("end on their own when logging out, and replace the one before", async () => {
+    const user = await newGuest();
+    const [first, other] = [await start(user), await start(user)];
+    expect(await whose(first)).toBe(user);
+    const second = await start(user, first);
+    expect(await whose(first)).toBeNull();
+    await call(null, "end_session", second);
+    expect(await whose(second)).toBeNull();
+    expect(await whose(other)).toBe(user);
+    expect(await whose("made up")).toBeNull();
+  });
+
+  it("all end with a new password, but not with a wrong code", async () => {
+    const email = newEmail();
+    const name = newName();
+    const guest = await newGuest();
+    const before = await start(guest);
+    await send(email);
+    await finish(email, "right", guest, name);
+    expect(await whose(before)).toBeNull(); // Whoever copied the guest's cookie doesn't get the account.
+    const stolen = await start(guest);
+    await pool.query("delete from email_sends");
+    await send(email);
+    await finish(email, "bad", null, null, "changed");
+    await finish(email); // Only looks at the code.
+    expect(await whose(stolen)).toBe(guest);
+    expect((await finish(email, "right", null, null, "changed")).result).toBe("ok");
+    expect(await whose(stolen)).toBeNull();
+  });
+
+  it("end after 90 days without use, or a year", async () => {
+    const user = await newGuest();
+    const [idle, used, old] = [await start(user), await start(user), await start(user)];
+    const age = (hash: string, column: string, by: string) =>
+      pool.query(`update sessions set ${column} = now() - $2::interval where token_hash = $1`, [hash, by]);
+    await age(idle, "last_used", "91 days");
+    await age(used, "last_used", "89 days");
+    await age(old, "created_at", "366 days");
+    expect(await whose(idle)).toBeNull();
+    expect(await whose(old)).toBeNull();
+    expect(await whose(used)).toBe(user);
+    await call(null, "clean_up");
+    const { rows } = await pool.query("select token_hash from sessions where user_id = $1 and last_used > now() - interval '1 minute'", [user]);
+    expect(rows).toEqual([{ token_hash: used }]); // Using it keeps it going.
+  });
+});
+
+describe("lookalike names", () => {
+  it("can't be used by guests, but ordinary names can", async () => {
+    const name = "pablo_1x";
+    await addAccount(await newGuest(), name);
+    const enter = (nickname: string) => call<string>(null, "enter_stroll", randomUUID(), nickname, null);
+    // Cyrillic, capitals, accents, digits, dots and spaces.
+    for (const fake of ["раblо_1x", "РАВLО_1Х", "Páblo_1x", "pabIo_lx", "pabl0 1x.", "p.a.b.l.o.1.x"]) expect(await enter(fake), fake).toBe("taken");
+    for (const fine of ["Pablo", "حسین", "小明", "Фёдор", "..a", "pablo_1xy"]) expect(await enter(fine), fine).toBe("ok");
+  });
+
+  it("don't stop someone from registering a username close to another", async () => {
+    const email = newEmail();
+    await addAccount(await newGuest(), "bill_w0w");
+    await send(email);
+    expect((await finish(email, "right", null, "bi11_wow")).result).toBe("ok");
   });
 });
 

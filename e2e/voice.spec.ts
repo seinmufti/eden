@@ -55,6 +55,18 @@ test("a topic room: in voice at once, then mute, block and leave", async ({ gues
   await ash.getByRole("button", { name: "Block", exact: true }).click();
   await expect(voice(ash).getByRole("button", { name: /Birch.*blocked/ })).toBeVisible();
   expect(await loudness(ash)).toBe(0);
+  await ash.getByRole("button", { name: "Turn on mic" }).click();
+  await expect(ash.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+  // Ash's voice doesn't even arrive, whatever Birch's browser does.
+  const arrives = () =>
+    birch.evaluate(() => [...document.querySelectorAll("audio")].some(({ srcObject }) => Boolean((srcObject as MediaStream | null)?.getTracks().length)));
+  await birch.waitForTimeout(2_000);
+  expect(await arrives()).toBe(false);
+  await voice(ash).getByRole("button", { name: /Birch/ }).click();
+  await ash.getByRole("button", { name: "Unblock", exact: true }).click();
+  await expect.poll(arrives).toBe(true);
+  await expect.poll(() => loudness(birch)).toBeGreaterThan(0.01);
+  await ash.getByRole("button", { name: "Mute", exact: true }).click();
 
   await birch.getByRole("button", { name: "Hang up" }).click();
   await expect(birch.getByRole("link", { name: "Meet someone by voice" })).toBeVisible();

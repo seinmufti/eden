@@ -39,10 +39,18 @@ describe("age gate", () => {
   it("slows a flood of new guests, but not people already in", async () => {
     const regular = await newGuest();
     await pool.query(
-      "insert into profiles (id, nickname, age_confirmed_at) select gen_random_uuid(), 'Bot', now() from generate_series(1, 30)",
+      "insert into profiles (id, nickname, age_confirmed_at) select gen_random_uuid(), 'Bot', now() from generate_series(1, 120)",
     );
     expect(await enter(await newUser())).toBe("busy");
     expect(await enter(regular, "Renamed")).toBe("ok");
+  });
+
+  it("lets ten new guests in from one network, without affecting others", async () => {
+    const arrive = async (from: string) => enter(await newUser(), "Fern", from);
+    const results = await Promise.all(Array.from({ length: 14 }, () => arrive("flood")));
+    expect(results.filter((result) => result === "ok")).toHaveLength(10);
+    expect(await arrive("flood")).toBe("slow_down");
+    expect(await arrive("elsewhere")).toBe("ok");
   });
 });
 

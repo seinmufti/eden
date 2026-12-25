@@ -5,6 +5,10 @@ import { DatabaseError, Pool } from "pg";
 const store = globalThis as { strollPool?: Pool };
 function pool() {
   if (!store.strollPool) {
+    // The address in .env.local is the live database, which is no place for trying things out.
+    const host = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL).hostname;
+    if (process.env.NODE_ENV === "development" && host !== "localhost" && host !== "127.0.0.1")
+      throw new Error("Refusing to use the live database in development. Start Stroll with `npm run dev`.");
     store.strollPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: 5,

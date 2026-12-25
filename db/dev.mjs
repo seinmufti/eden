@@ -1,4 +1,4 @@
-// `npm run dev:local`: Stroll with a database on this computer, no accounts needed.
+// `npm run dev`: Stroll with a database on this computer, no accounts needed.
 // Data is kept in .local-db; stop Stroll and delete that folder to start over.
 // LOCAL_DB=temporary keeps nothing. Voice needs LiveKit keys in .env.local.
 import { spawn } from "node:child_process";
@@ -15,7 +15,7 @@ console.log(`Database: ${database.url}`);
 const next = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const app = spawn(process.execPath, [next, "dev", "-p", process.env.PORT ?? "3000"], {
   stdio: "inherit",
-  env: { ...process.env, DATABASE_URL: database.url, SESSION_SECRET: "only-for-this-computer" },
+  env: { ...process.env, DATABASE_URL: database.url, SESSION_SECRET: "only-for-this-computer", ADDRESS_BANS: "off" },
 });
 
 let stopping = false;

@@ -25,6 +25,28 @@ describe("blocking", () => {
   });
 });
 
+describe("blocking in a topic room", () => {
+  it("keeps what the blocker says and types from the blocked person only", async () => {
+    const room = await publicRoom();
+    const [a, b, c] = [await newGuest("Ash"), await newGuest("Birch"), await newGuest("Cedar")];
+    for (const id of [a, b, c]) await call(id, "join_room", room);
+    await call(a, "block_person", b);
+    const { id } = await call<{ id: number }>(a, "send_message", room, "not for Birch");
+    await call(a, "set_typing", room, true);
+    type Sync = { messages: { body: string }[]; members: { id: string; typing: boolean }[] };
+    const sees = async (who: string, after: number | null) => {
+      const { messages, members } = await call<Sync>(who, "room_sync", room, after);
+      return [messages.some(({ body }) => body === "not for Birch"), members.find((m) => m.id === a)!.typing];
+    };
+    for (const after of [null, id - 1]) {
+      expect(await sees(b, after)).toEqual([false, false]);
+      expect(await sees(c, after)).toEqual([true, true]);
+    }
+    await call(a, "unblock_person", b);
+    expect(await sees(b, null)).toEqual([true, true]);
+  });
+});
+
 describe("reporting", () => {
   it("keeps the messages after the originals are cleaned up", async () => {
     const { a, b, room } = await matchedPair();

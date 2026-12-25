@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (body.code === undefined) {
     const code = String(randomInt(1_000_000)).padStart(6, "0");
     const result = await callAs<string>(null, "start_email_code", email, hashCode(email, code), address);
-    if (result === "slow_down") return fail("A code was sent recently. Wait a minute before asking for another.", 429);
+    if (result === "slow_down") return fail("A code was sent recently. Wait a while before asking for another.", 429);
     if (result === "busy") return fail("Too many codes were sent today. Come in as a guest and try again tomorrow.", 429);
     try {
       await sendCode(email, code);
@@ -65,6 +65,7 @@ export async function POST(request: Request) {
   if (result === "wrong") return fail("That code is wrong or has expired.", 400);
   if (result === "banned") return fail("You're banned from Stroll right now.", 403);
   if (result === "taken") return fail("That username is taken. Try another.", 409);
+  if (result === "slow_down") return fail("Too many new people came from your network. Try again in 10 minutes.", 429);
   if (result === "busy") return fail("A lot of people are arriving at once. Try again in a minute.", 429);
   if (result === "new") return Response.json({ next: "account", guest });
   if (result === "known") return Response.json({ next: "password", username: answer.username });

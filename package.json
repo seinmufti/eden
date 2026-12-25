@@ -3,13 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node db/dev.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
-    "dev:local": "node db/dev.mjs",
     "test:e2e": "playwright test",
     "db:migrate": "node --env-file=.env.local db/migrate.mjs"
   },

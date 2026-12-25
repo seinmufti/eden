@@ -145,5 +145,7 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await expect(phone.getByText("Wrong username, email or password.")).toBeVisible();
   await logIn(phone, names[1], "another long walk");
   await expect(phone.getByText(`Hi, ${names[1]}.`)).toBeVisible();
+  await birch.goto("/"); // The new password logged the first browser out.
+  await expect(birch.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await elsewhere.close();
 });
