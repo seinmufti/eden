@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { NICKNAME_MAX } from "@/lib/nickname";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 
 type Step = "email" | "code" | "nickname";
 
-const field = "h-11 rounded-full border border-edge bg-soil px-4 text-base";
+const field = "h-11 rounded-lg border border-line bg-pavement px-4 text-base";
 
 /** Registers or logs in with a code sent by email. */
 export function EmailForm() {
@@ -34,7 +34,7 @@ export function EmailForm() {
       if (response.ok) return answer as { needsNickname?: boolean; done?: boolean };
       setError(answer.error);
     } catch {
-      setError("Can't reach Eden. Check your connection and try again.");
+      setError("Can't reach Stroll. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -57,7 +57,7 @@ export function EmailForm() {
       {step === "email" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Email</span>
-          <span className="text-sm text-mist">We&apos;ll send you a code. No password needed.</span>
+          <span className="text-sm text-muted">We&apos;ll send you a code. No password needed.</span>
           <input
             type="email"
             value={email}
@@ -72,7 +72,7 @@ export function EmailForm() {
       {step === "code" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Code</span>
-          <span className="text-sm break-words text-mist">Sent to {email}. Check your spam folder too.</span>
+          <span className="text-sm break-words text-muted">Sent to {email}. Check your spam folder too.</span>
           <input
             value={code}
             onChange={(event) => setCode(event.target.value)}
@@ -87,10 +87,10 @@ export function EmailForm() {
       )}
       {step === "nickname" && (
         <>
-          <Bloom key={nickname} name={nickname} className="size-[min(5rem,20svh)] animate-pop self-center" />
+          <Face key={nickname} name={nickname} className="size-[min(5rem,20svh)] animate-pop self-center" />
           <label className="flex flex-col gap-2">
             <span className="font-medium">Nickname</span>
-            <span className="text-sm text-mist">You&apos;re new here. What should people call you?</span>
+            <span className="text-sm text-muted">You&apos;re new here. What should people call you?</span>
             <input
               value={nickname}
               onChange={(event) => setNickname(event.target.value)}
@@ -107,7 +107,7 @@ export function EmailForm() {
               checked={ageConfirmed}
               onChange={(event) => setAgeConfirmed(event.target.checked)}
               required
-              className="size-5 shrink-0 accent-bloom"
+              className="size-5 shrink-0 accent-night"
             />
             <span>I&apos;m 18 or older</span>
           </label>
@@ -120,7 +120,7 @@ export function EmailForm() {
       )}
       <button
         disabled={busy}
-        className="h-11 rounded-full bg-bloom px-6 font-bold text-soil transition-colors hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+        className="h-11 rounded-lg bg-night px-6 font-bold text-white transition-colors hover:bg-night-soft disabled:bg-curb disabled:text-muted"
       >
         {busy ? "One moment…" : step === "email" ? "Send code" : step === "code" ? "Continue" : "Create account"}
       </button>

@@ -12,23 +12,19 @@ export function Entrance({ email }: { email: boolean }) {
   if (!email) return <EntryForm />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-1 rounded-full bg-soil p-1">
+      <div className="flex gap-1 rounded-xl bg-pavement p-1">
         {(Object.keys(WAYS) as (keyof typeof WAYS)[]).map((option) => (
           <button
             key={option}
             aria-pressed={way === option}
             onClick={() => setWay(option)}
-            className="h-9 flex-auto rounded-full px-3 text-sm font-semibold whitespace-nowrap aria-pressed:bg-petal aria-pressed:text-soil"
+            className="h-9 flex-auto rounded-lg px-3 text-sm font-semibold whitespace-nowrap aria-pressed:bg-ink aria-pressed:text-white"
           >
             {WAYS[option]}
           </button>
         ))}
       </div>
-      <p className="text-sm text-mist">
-        {way === "guest"
-          ? "Just pick a nickname. If you clear your cookies, you start over."
-          : "Keep your nickname and friends on any device."}
-      </p>
+      {way === "email" && <p className="text-sm text-muted">Keep your nickname and friends on any device.</p>}
       {way === "guest" ? <EntryForm /> : <EmailForm />}
     </div>
   );

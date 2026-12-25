@@ -169,6 +169,7 @@ describe("live now", () => {
       for (const id of [b, c, gone]) await call(id, "join_room", room);
       await goStale(room, gone);
       expect(await count()).toBe(before + 2);
+      expect(Number(await call(null, "online_count"))).toBe(before + 2); // Works without entering.
       await call(b, "live_now");
       expect(await count()).toBe(before + 2);
       await call(me, "block_person", c);

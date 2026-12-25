@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 import type { Message, Person } from "@/lib/types";
 
 const time = (iso: string) =>
@@ -80,7 +80,7 @@ export function ChatPanel({
         }}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
       >
-        {messages.length === 0 && <p className="text-mist">{empty}</p>}
+        {messages.length === 0 && <p className="text-muted">{empty}</p>}
         {messages.map((message, index) => (
           <div
             key={message.id}
@@ -95,24 +95,24 @@ export function ChatPanel({
                     onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
                     className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
                   >
-                    <Bloom name={message.author_name} className="size-6" />
+                    <Face name={message.author_name} className="size-6" />
                     <span className="truncate">{message.author_name}</span>
                   </button>
                 ) : (
                   <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    {message.user_id !== me && <Bloom name={message.author_name} className="size-6" />}
+                    {message.user_id !== me && <Face name={message.author_name} className="size-6" />}
                     <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
                   </span>
                 )}
-                <time dateTime={message.created_at} className="shrink-0 text-xs text-mist">
+                <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
                   {time(message.created_at)}
                 </time>
               </p>
             )}
             <p
               dir="auto"
-              className={`max-w-[min(85%,65ch)] rounded-2xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${
-                message.user_id === me ? "bg-bloom text-soil" : "bg-bed"
+              className={`max-w-[min(85%,65ch)] rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${
+                message.user_id === me ? "bg-mint" : "bg-paper"
               }`}
             >
               {message.body}
@@ -121,7 +121,7 @@ export function ChatPanel({
         ))}
       </div>
       {/* Always there, so the messages don't jump when someone starts typing. */}
-      {!closed && <p className="h-7 shrink-0 truncate px-4 text-sm text-mist sm:px-6">{typingLabel(typing)}</p>}
+      {!closed && <p className="h-7 shrink-0 truncate px-4 text-sm text-muted sm:px-6">{typingLabel(typing)}</p>}
       {!closed && (
         <form
           onSubmit={(event) => {
@@ -148,11 +148,11 @@ export function ChatPanel({
               dir="auto"
               aria-label="Message"
               placeholder="Write a message"
-              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-edge bg-bed px-4 py-2.5 placeholder:text-mist"
+              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-line bg-paper px-4 py-2.5 placeholder:text-muted"
             />
             <button
               disabled={!draft.trim() || sending}
-              className="h-11 rounded-full bg-bloom px-5 font-bold text-soil hover:bg-bloom-bright disabled:bg-edge disabled:text-mist"
+              className="h-11 rounded-lg bg-night px-5 font-bold text-white hover:bg-night-soft disabled:bg-curb disabled:text-muted"
             >
               Send
             </button>

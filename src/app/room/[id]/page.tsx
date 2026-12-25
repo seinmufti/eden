@@ -28,7 +28,6 @@ async function Room({ params }: { params: Promise<{ id: string }> }) {
       key={room.id}
       id={room.id}
       name={room.name}
-      limit={room.limit}
       me={me}
       voice={voiceIsSetUp()}
       accounts={accountsFor(status)}

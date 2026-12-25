@@ -1,5 +1,5 @@
 import type { Person } from "@/lib/types";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 
 export function FriendRequests({
   requests,
@@ -12,16 +12,16 @@ export function FriendRequests({
   return (
     <ul aria-label="Friend requests" className="flex flex-col gap-2">
       {requests.map((person) => (
-        <li key={person.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-petal px-3 py-2 text-sm text-soil">
-          <Bloom name={person.nickname} className="size-7" />
+        <li key={person.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-night px-3 py-2 text-sm text-white">
+          <Face name={person.nickname} className="size-7" />
           <p className="min-w-0 flex-1 break-words">
             <strong>{person.nickname}</strong> wants to be friends
           </p>
           <div className="flex gap-2">
-            <button onClick={() => onAnswer(person, true)} className="h-9 rounded-full bg-soil px-4 font-semibold text-petal">
+            <button onClick={() => onAnswer(person, true)} className="h-9 rounded-lg bg-white px-4 font-semibold text-ink">
               Accept
             </button>
-            <button onClick={() => onAnswer(person, false)} className="h-9 rounded-full px-3 font-semibold hover:bg-black/10">
+            <button onClick={() => onAnswer(person, false)} className="h-9 rounded-lg px-3 font-semibold hover:bg-white/15">
               Decline
             </button>
           </div>

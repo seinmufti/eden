@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFriends } from "@/lib/useFriends";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
 
 /** The friends section of the home page, for people with an account. */
@@ -13,25 +13,25 @@ export function FriendsList() {
 
   return (
     <section aria-label="Friends" className="flex flex-col gap-3">
-      <h2 className="font-display text-xl font-bold">Friends</h2>
+      <h2 className="text-xl font-bold">Friends</h2>
       <FriendRequests
         requests={friends?.requests ?? []}
         onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
       />
       {friends?.friends.length === 0 && (
-        <p className="text-mist">Nobody yet. In a room or match, press someone&apos;s name to add them.</p>
+        <p className="text-muted">Nobody yet. In a room or match, press someone&apos;s name to add them.</p>
       )}
       <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
         {friends?.friends.map((friend) => (
           <li key={friend.id} className="flex items-center gap-3 py-1.5">
-            <Bloom name={friend.nickname} className={`size-9 ${friend.online ? "" : "opacity-40"}`} />
+            <Face name={friend.nickname} className={`size-9 ${friend.online ? "" : "opacity-40"}`} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{friend.nickname}</p>
-              <p className="truncate text-sm text-mist">
+              <p className="truncate text-sm text-muted">
                 {friend.room ? (
                   <>
                     In{" "}
-                    <Link href={`/room/${friend.room.id}`} className="text-bloom underline">
+                    <Link href={`/room/${friend.room.id}`} className="text-night underline">
                       {friend.room.name}
                     </Link>
                   </>
@@ -50,7 +50,7 @@ export function FriendsList() {
               }}
               onBlur={() => setRemoving(null)}
               aria-label={removing === friend.id ? `Really remove ${friend.nickname}` : `Remove ${friend.nickname}`}
-              className={`h-10 shrink-0 rounded-full px-3 text-sm hover:bg-edge ${removing === friend.id ? "text-alert" : "text-mist"}`}
+              className={`h-10 shrink-0 rounded-lg px-3 text-sm hover:bg-curb ${removing === friend.id ? "text-alert" : "text-muted"}`}
             >
               {removing === friend.id ? "Really remove?" : "Remove"}
             </button>

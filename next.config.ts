@@ -1,11 +1,14 @@
 import type { NextConfig } from "next";
 
-// Deployed, Eden lives at nordlyssolutions.com/eden: the Nordlys site passes that
-// path to this app. Locally it stays at the root. Set EDEN_BASE_PATH to override.
-const BASE_PATH = process.env.EDEN_BASE_PATH ?? (process.env.VERCEL ? "/eden" : "");
+// Deployed, Stroll lives at nordlyssolutions.com/stroll: the Nordlys site passes that
+// path to this app. Locally it stays at the root. To move it to an address of its
+// own, set STROLL_BASE_PATH to nothing and change the cron path in vercel.json.
+const BASE_PATH = process.env.STROLL_BASE_PATH ?? (process.env.VERCEL ? "/stroll" : "");
 
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
+  // The browser tests build elsewhere, so they can run beside `npm run dev:local`.
+  distDir: process.env.DIST_DIR || ".next",
   // For the addresses Next.js doesn't prefix itself: fetch calls and cookies.
   env: { NEXT_PUBLIC_BASE_PATH: BASE_PATH },
   async redirects() {
@@ -13,9 +16,9 @@ const nextConfig: NextConfig = {
     return [
       // The deployment's own bare address opens the app too.
       { source: "/", destination: BASE_PATH, permanent: false, basePath: false as const },
-      // The app was called Stroll for a moment, and lived there.
-      { source: "/stroll", destination: BASE_PATH, permanent: false, basePath: false as const },
-      { source: "/stroll/:path*", destination: `${BASE_PATH}/:path*`, permanent: false, basePath: false as const },
+      // Links from when the app had another name.
+      { source: "/eden", destination: BASE_PATH, permanent: false, basePath: false as const },
+      { source: "/eden/:path*", destination: `${BASE_PATH}/:path*`, permanent: false, basePath: false as const },
     ];
   },
   async headers() {

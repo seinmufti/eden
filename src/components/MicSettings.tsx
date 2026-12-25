@@ -19,14 +19,14 @@ function Switch({ label, hint, on, onChange }: { label: string; hint: string; on
     <label className="flex cursor-pointer items-center justify-between gap-4">
       <span>
         <span className="block font-medium">{label}</span>
-        <span className="block text-xs text-mist">{hint}</span>
+        <span className="block text-xs text-muted">{hint}</span>
       </span>
       <input
         type="checkbox"
         role="switch"
         checked={on}
         onChange={(event) => onChange(event.target.checked)}
-        className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-edge transition-colors before:absolute before:top-1 before:left-1 before:size-4 before:rounded-full before:bg-petal before:transition-transform checked:bg-bloom checked:before:translate-x-4 checked:before:bg-soil"
+        className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors before:absolute before:top-1 before:left-1 before:size-4 before:rounded-full before:bg-white before:transition-transform checked:bg-night checked:before:translate-x-4 checked:before:bg-white"
       />
     </label>
   );
@@ -86,10 +86,10 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="mic-title"
-      className="m-auto max-h-[calc(100svh-2rem)] w-[min(26rem,calc(100svw-2rem))] rounded-3xl bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto max-h-[calc(100svh-2rem)] w-[min(26rem,calc(100svw-2rem))] rounded-xl bg-paper text-ink backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-4 p-5">
-        <h2 id="mic-title" className="font-display text-xl font-bold">
+        <h2 id="mic-title" className="text-xl font-bold">
           Mic settings
         </h2>
         {error && (
@@ -102,7 +102,7 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
           <select
             value={devices.some((device) => device.deviceId === deviceId) ? deviceId : ""}
             onChange={(event) => changeMic({ deviceId: event.target.value })}
-            className="h-11 w-full rounded-full border border-edge bg-soil px-4"
+            className="h-11 w-full rounded-lg border border-line bg-pavement px-4"
           >
             <option value="">Browser default</option>
             {devices
@@ -123,13 +123,13 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
             onChange={(auto) => changeMic({ auto })}
           />
           <div className="flex flex-col gap-2">
-            <div className="relative h-3 overflow-hidden rounded-full bg-soil" aria-hidden="true">
+            <div className="relative h-3 overflow-hidden rounded-full bg-pavement" aria-hidden="true">
               <div
-                className={`h-full rounded-full ${meter?.open ? "bg-[#c0e85a]" : "bg-edge"}`}
+                className={`h-full rounded-full ${meter?.open ? "bg-go" : "bg-line"}`}
                 style={{ width: `${percent(meter?.level ?? QUIETEST)}%` }}
               />
               <div
-                className="absolute inset-y-0 w-1 bg-petal"
+                className="absolute inset-y-0 w-1 bg-ink"
                 style={{ left: `calc(${percent(settings.auto ? (meter?.threshold ?? -58) : settings.threshold)}% - 2px)` }}
               />
             </div>
@@ -142,10 +142,10 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
                 max={LOUDEST}
                 value={settings.threshold}
                 onChange={(event) => changeMic({ threshold: event.target.valueAsNumber })}
-                className="h-8 w-full accent-bloom"
+                className="h-8 w-full accent-night"
               />
             )}
-            <p role="status" className="text-sm text-mist">
+            <p role="status" className="text-sm text-muted">
               {meter?.open ? "Others would hear this." : "Say something. Sound past the line gets sent."}
             </p>
           </div>
@@ -154,7 +154,7 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
         {SWITCHES.map(([name, label, hint]) => (
           <Switch key={name} label={label} hint={hint} on={settings[name]} onChange={(on) => changeMic({ [name]: on })} />
         ))}
-        <button onClick={onClose} className="h-11 rounded-full bg-bloom px-5 font-bold text-soil hover:bg-bloom-bright">
+        <button onClick={onClose} className="h-11 rounded-lg bg-night px-5 font-bold text-white hover:bg-night-soft">
           Done
         </button>
       </div>

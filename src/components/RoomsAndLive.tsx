@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/call";
 import type { LiveNow, RoomSummary } from "@/lib/types";
-import { Bloom, RoomFlower, roomColor } from "./Bloom";
+import { Face, roomColor, Places } from "./Faces";
 
 const REFRESH_MS = 5000;
-const FLOWERS_SHOWN = 6;
+const FACES_SHOWN = 6;
 
 function useLiveNow() {
   const [live, setLive] = useState<LiveNow | null>(null);
@@ -41,7 +41,7 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_16rem]">
       <section aria-label="Rooms" className="flex flex-col gap-3">
-        <h1 className="font-display text-xl font-bold">Rooms</h1>
+        <h1 className="text-xl font-bold">Rooms</h1>
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
           {rooms.map((room) => {
             const people = live?.rooms.find(({ id }) => id === room.id)?.people ?? room.people;
@@ -50,17 +50,15 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
                 <Link
                   href={`/room/${room.id}`}
                   style={{ background: roomColor(room.name) }}
-                  className="group flex h-full min-h-24 flex-col rounded-2xl p-3.5 text-soil transition-transform hover:-translate-y-0.5 active:translate-y-0"
+                  className="flex h-full min-h-20 flex-col justify-between gap-3 rounded-xl p-4 text-white transition-[translate,filter] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
                 >
-                  <RoomFlower
-                    people={people}
-                    limit={room.limit}
-                    className="mb-auto size-9 self-end transition-[rotate] duration-700 group-hover:rotate-90"
-                  />
-                  <span className="mt-1 font-display leading-tight font-bold">{room.name}</span>
-                  <span className="text-sm tabular-nums">
-                    {people}/{room.limit}
-                    <span className="sr-only"> people</span>
+                  <span className="text-lg leading-tight font-extrabold">{room.name}</span>
+                  <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
+                    <Places people={people} limit={room.limit} className="h-3 flex-1" />
+                    <span>
+                      {people}/{room.limit}
+                      <span className="sr-only"> people</span>
+                    </span>
                   </span>
                 </Link>
               </li>
@@ -69,13 +67,13 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
         </ul>
       </section>
 
-      <aside aria-labelledby="live-now" className="flex flex-col gap-3 rounded-2xl bg-bed p-4">
+      <aside aria-labelledby="live-now" className="flex flex-col gap-3 rounded-xl bg-paper p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 id="live-now" className="flex items-center gap-2 font-display text-lg font-bold">
-            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-[#c0e85a]" />
+          <h2 id="live-now" className="flex items-center gap-2 text-lg font-bold">
+            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-go" />
             Live now
           </h2>
-          {live && <p className="text-sm text-mist tabular-nums">{live.online} online</p>}
+          {live && <p className="text-sm text-muted tabular-nums">{live.online} online</p>}
         </div>
 
         {matches.length > 0 && (
@@ -84,9 +82,9 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
               const { searching, chatting } = live!.matches[mode];
               return (
                 <li key={mode}>
-                  <Link href="/meet" className="-mx-2 flex justify-between gap-3 rounded-xl px-2 py-1.5 text-sm hover:bg-edge">
+                  <Link href="/meet" className="-mx-2 flex justify-between gap-3 rounded-xl px-2 py-1.5 text-sm hover:bg-curb">
                     <span className="font-semibold">{mode === "voice" ? "Voice matches" : "Text matches"}</span>
-                    <span className="text-right text-mist tabular-nums">
+                    <span className="text-right text-muted tabular-nums">
                       {[searching > 0 && `${searching} searching`, chatting > 0 && `${chatting} chatting`]
                         .filter(Boolean)
                         .join(", ")}
@@ -102,20 +100,20 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
           <ul className="flex flex-col gap-1">
             {busy.map((room) => (
               <li key={room.id}>
-                <Link href={`/room/${room.id}`} className="-mx-2 flex flex-col gap-1 rounded-xl px-2 py-1.5 hover:bg-edge">
+                <Link href={`/room/${room.id}`} className="-mx-2 flex flex-col gap-1 rounded-xl px-2 py-1.5 hover:bg-curb">
                   <span className="flex items-center gap-2 text-sm font-semibold">
-                    <span aria-hidden="true" style={{ background: roomColor(room.name) }} className="size-2.5 rounded-full" />
+                    <span aria-hidden="true" style={{ background: roomColor(room.name) }} className="size-2.5 rounded-[2px]" />
                     <span className="min-w-0 flex-1 truncate">{room.name}</span>
-                    <span className="font-normal text-mist tabular-nums">
+                    <span className="font-normal text-muted tabular-nums">
                       {room.people}/{room.limit}
                     </span>
                   </span>
                   <span className="flex flex-wrap gap-1" aria-hidden="true">
-                    {room.names.slice(0, FLOWERS_SHOWN).map((name, index) => (
-                      <Bloom key={`${name}-${index}`} name={name} className="size-6 animate-pop" />
+                    {room.names.slice(0, FACES_SHOWN).map((name, index) => (
+                      <Face key={`${name}-${index}`} name={name} className="size-6 animate-pop" />
                     ))}
                   </span>
-                  <span className="line-clamp-2 text-sm break-words text-mist">{room.names.join(", ")}</span>
+                  <span className="line-clamp-2 text-sm break-words text-muted">{room.names.join(", ")}</span>
                 </Link>
               </li>
             ))}
@@ -123,7 +121,7 @@ export function RoomsAndLive({ rooms }: { rooms: RoomSummary[] }) {
         )}
 
         {live && busy.length === 0 && matches.length === 0 && (
-          <p className="text-sm text-mist">It&apos;s quiet. Join a room and others will see you here.</p>
+          <p className="text-sm text-muted">It&apos;s quiet out. Join a room and others will see you here.</p>
         )}
       </aside>
     </div>

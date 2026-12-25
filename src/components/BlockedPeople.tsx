@@ -17,12 +17,12 @@ export function BlockedPeople({ people }: { people: Person[] }) {
 
   return (
     <details>
-      <summary className="cursor-pointer text-mist">Blocked people ({people.length})</summary>
+      <summary className="cursor-pointer text-muted">Blocked people ({people.length})</summary>
       <ul className="mt-3 flex flex-col gap-2">
         {people.map((person) => (
           <li key={person.id} className="flex items-center justify-between gap-4">
             <span className="min-w-0 truncate">{person.nickname}</span>
-            <button onClick={() => unblock(person.id)} className="h-10 rounded-full border border-edge px-4 hover:bg-edge">
+            <button onClick={() => unblock(person.id)} className="h-10 rounded-lg border border-line px-4 hover:bg-curb">
               Unblock
             </button>
           </li>

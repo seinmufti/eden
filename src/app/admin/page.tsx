@@ -21,14 +21,14 @@ async function Reports() {
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Link href="/" className="text-mist hover:underline">
-        Back to Eden
+      <Link href="/" className="text-muted hover:underline">
+        Back to Stroll
       </Link>
-      <h1 className="mt-4 font-display text-4xl font-semibold">Reports</h1>
+      <h1 className="mt-4 text-4xl font-semibold">Reports</h1>
       {reports.length === 0 ? (
-        <p className="mt-6 text-mist">Nothing to review.</p>
+        <p className="mt-6 text-muted">Nothing to review.</p>
       ) : (
-        <div className="divide-y divide-edge">
+        <div className="divide-y divide-curb">
           {reports.map((report) => (
             <ReportCard key={report.id} report={report} />
           ))}

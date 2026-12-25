@@ -5,13 +5,13 @@ import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
 import { useFriends } from "@/lib/useFriends";
 import { useRoom } from "@/lib/useRoom";
-import { Bloom, RoomFlower, roomColor } from "./Bloom";
+import { Face, roomColor } from "./Faces";
 import { ChatPanel } from "./ChatPanel";
 import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
 import { VoicePanel } from "./VoicePanel";
 
-/** Whether we have an account, or "off" when this Eden doesn't offer them. */
+/** Whether we have an account, or "off" when this Stroll doesn't offer them. */
 export type Accounts = "member" | "guest" | "off";
 
 /** One conversation: a topic room or a match. */
@@ -22,7 +22,6 @@ export function RoomView({
   voice,
   accounts,
   title,
-  limit = 0,
   start,
   actions,
   whenEnded,
@@ -34,8 +33,6 @@ export function RoomView({
   accounts: Accounts;
   /** Left out for a match, which is titled with the other person's name. */
   title?: string;
-  /** How many people a topic room holds. */
-  limit?: number;
   start?: ReactNode;
   actions?: ReactNode;
   whenEnded?: ReactNode;
@@ -83,19 +80,20 @@ export function RoomView({
     <main className="mx-auto flex h-svh w-full max-w-6xl flex-col">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         {start}
-        {title && (
-          <span style={{ background: roomColor(title) }} className="rounded-xl p-1 text-soil">
-            <RoomFlower people={members.length} limit={limit} className="size-7" />
-          </span>
-        )}
         <div className={kind === "match" ? "min-w-0 flex-1 basis-full sm:basis-0" : "min-w-0 flex-1"}>
-          <h1 className="flex items-center gap-2.5 font-display text-lg font-bold">
-            {partner && <Bloom key={partner.id} name={partner.nickname} className="size-8 animate-pop" />}
-            <span className="truncate">{title ?? partner?.nickname ?? "Someone new"}</span>
+          <h1 className="flex items-center gap-2.5 text-lg font-bold">
+            {partner && <Face key={partner.id} name={partner.nickname} className="size-8 animate-pop" />}
+            {title ? (
+              <span style={{ background: roomColor(title) }} className="min-w-0 truncate rounded-lg px-4 pt-2 pb-1 text-white">
+                {title}
+              </span>
+            ) : (
+              <span className="truncate">{partner?.nickname ?? "Someone new"}</span>
+            )}
           </h1>
         </div>
         {partner && (
-          <button onClick={() => setPerson(partner)} className="h-10 rounded-full border border-edge px-4 text-sm font-semibold hover:bg-edge">
+          <button onClick={() => setPerson(partner)} className="h-10 rounded-lg border border-line px-4 text-sm font-semibold hover:bg-curb">
             {accounts === "member" ? "Add, block or report" : "Block or report"}
           </button>
         )}
@@ -117,7 +115,7 @@ export function RoomView({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
           {(kind === "public" || (voice && !ended)) && (
-            <aside className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-bed p-3 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-56 lg:w-64">
+            <aside className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto rounded-xl bg-paper p-3 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-56 lg:w-64">
               {voice && !ended && (
                 <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
@@ -129,11 +127,11 @@ export function RoomView({
                       <li key={other.id} className="min-w-0">
                         <button
                           onClick={() => setPerson(other)}
-                          className="flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm text-left hover:bg-edge"
+                          className="flex max-w-full items-center gap-2 rounded-lg py-1 pr-3 pl-1 text-sm text-left hover:bg-curb"
                         >
-                          <Bloom name={other.nickname} className="size-6" />
+                          <Face name={other.nickname} className="size-6" />
                           <span className="truncate">{other.nickname}</span>
-                          {blocked.has(other.id) && <span className="text-mist"> (blocked)</span>}
+                          {blocked.has(other.id) && <span className="text-muted"> (blocked)</span>}
                         </button>
                       </li>
                     ))}
@@ -144,7 +142,7 @@ export function RoomView({
           )}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {!connected && !ended && (
-              <p role="status" className="px-4 pt-3 text-mist sm:px-6">
+              <p role="status" className="px-4 pt-3 text-muted sm:px-6">
                 Connecting…
               </p>
             )}

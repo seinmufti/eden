@@ -6,8 +6,17 @@ test.beforeEach(() =>
   sql("delete from messages m using rooms r where r.id = m.room_id and r.name in ('The Porch', 'Night Owls')"),
 );
 
-test("two people talk in a room and see each other come and go", async ({ guest }) => {
+test("two people talk in a room and see each other come and go", async ({ guest, browser }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+
+  const outside = await (await browser.newContext()).newPage();
+  await outside.goto("/");
+  await expect(outside.getByText(/^\d+ people online now$/)).toBeVisible();
+  await outside.screenshot({ path: "test-results/front.png" });
+  await outside.setViewportSize({ width: 375, height: 667 });
+  await outside.screenshot({ path: "test-results/front-phone.png" });
+  await outside.context().close();
+
   await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
   await expect(ash.getByText("Just you here")).toBeVisible();
   await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
@@ -53,6 +62,16 @@ test("the list shows names and places taken, and a full room says so", async ({ 
   } finally {
     await sql("delete from profiles where nickname = 'Filler'");
   }
+});
+
+test("a guest is asked before leaving, then starts over", async ({ guest }) => {
+  const ash = await guest("Ash");
+  await ash.getByRole("button", { name: "Log out" }).click();
+  await ash.getByRole("button", { name: "Stay" }).click();
+  await expect(ash.getByText("Hi, Ash.")).toBeVisible();
+  await ash.getByRole("button", { name: "Log out" }).click();
+  await ash.getByRole("button", { name: "Leave" }).click();
+  await expect(ash.getByLabel("Nickname")).toBeVisible();
 });
 
 test("blocking hides someone in a room and can be undone", async ({ guest }) => {

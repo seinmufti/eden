@@ -4,14 +4,12 @@ import { RoomView, type Accounts } from "./RoomView";
 export function TopicRoom({
   id,
   name,
-  limit,
   me,
   voice,
   accounts,
 }: {
   id: string;
   name: string;
-  limit: number;
   me: string;
   voice: boolean;
   accounts: Accounts;
@@ -24,9 +22,8 @@ export function TopicRoom({
       voice={voice}
       accounts={accounts}
       title={name}
-      limit={limit}
       start={
-        <Link href="/" className="flex h-10 items-center rounded-full border border-edge px-4 text-sm font-semibold hover:bg-edge">
+        <Link href="/" className="flex h-10 items-center rounded-lg border border-line px-4 text-sm font-semibold hover:bg-curb">
           All rooms
         </Link>
       }

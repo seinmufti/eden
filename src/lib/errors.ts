@@ -10,7 +10,7 @@ const MESSAGES: Record<string, string> = {
   need_account: "Register with your email first, then you can add friends.",
   they_are_guest: "They're here as a guest. Only registered people can be friends.",
   you_blocked_them: "You've blocked them. Unblock them first.",
-  offline: "Can't reach Eden. Check your connection and try again.",
+  offline: "Can't reach Stroll. Check your connection and try again.",
   already_resolved: "Someone already handled this report.",
 };
 

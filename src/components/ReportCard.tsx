@@ -42,24 +42,24 @@ export function ReportCard({ report }: { report: Report }) {
   return (
     <article className="flex flex-col gap-4 py-8">
       <div>
-        <h2 className="font-display text-2xl font-semibold break-words">{report.reported_name}</h2>
-        <p className="text-mist">
+        <h2 className="text-2xl font-semibold break-words">{report.reported_name}</h2>
+        <p className="text-muted">
           {report.room_label}, reported by {report.reporter_name} on{" "}
           <time dateTime={report.created_at}>
             {new Date(report.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
           </time>
         </p>
-        <p className="text-mist">
+        <p className="text-muted">
           Reported by {report.reporters} {report.reporters === 1 ? "person" : "people"} in total. Past bans: {report.past_bans}.
         </p>
       </div>
       <p className="break-words whitespace-pre-wrap">{report.reason}</p>
       <details>
         <summary className="cursor-pointer font-semibold">Messages before the report ({report.evidence.length})</summary>
-        <ol className="mt-3 flex max-h-96 flex-col gap-2 overflow-y-auto rounded-lg bg-bed p-4">
+        <ol className="mt-3 flex max-h-96 flex-col gap-2 overflow-y-auto rounded-lg bg-paper p-4">
           {report.evidence.map((message) => (
             <li key={message.id} className="break-words whitespace-pre-wrap">
-              <span className={message.user_id === report.reported_id ? "font-semibold text-bloom" : "font-semibold"}>
+              <span className={message.user_id === report.reported_id ? "font-semibold text-night" : "font-semibold"}>
                 {message.author_name}
               </span>{" "}
               {message.body}
@@ -75,32 +75,32 @@ export function ReportCard({ report }: { report: Report }) {
             onChange={(event) => setReason(event.target.value)}
             required
             maxLength={300}
-            className="h-11 rounded-lg border border-edge bg-bed px-3"
+            className="h-11 rounded-lg border border-line bg-paper px-3"
           />
         </label>
         <label className="flex flex-col gap-1">
           Ban for
-          <select value={days} onChange={(event) => setDays(event.target.value)} className="h-11 rounded-lg border border-edge bg-bed px-3">
+          <select value={days} onChange={(event) => setDays(event.target.value)} className="h-11 rounded-lg border border-line bg-paper px-3">
             <option value="1">1 day</option>
             <option value="7">7 days</option>
             <option value="30">30 days</option>
             <option value="forever">Permanently</option>
           </select>
         </label>
-        <button disabled={busy || !report.reported_id} className="h-11 rounded-lg bg-bloom px-5 font-semibold text-soil hover:bg-bloom-bright disabled:opacity-60">
+        <button disabled={busy || !report.reported_id} className="h-11 rounded-lg bg-night px-5 font-semibold text-white hover:bg-night-soft disabled:opacity-60">
           Ban
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => resolve({ action: "dismiss" })}
-          className="h-11 rounded-lg border border-edge px-5 font-semibold hover:bg-edge disabled:opacity-60"
+          className="h-11 rounded-lg border border-line px-5 font-semibold hover:bg-curb disabled:opacity-60"
         >
           Dismiss
         </button>
       </form>
       {notice && (
-        <p role="alert" className="text-bloom">
+        <p role="alert" className="text-night">
           {notice}
         </p>
       )}

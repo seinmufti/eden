@@ -40,7 +40,7 @@ test("register with a code, then log out", async ({ browser }) => {
   await expect(page.getByText("Hi, Fern.")).toBeVisible();
   await expect(page.getByText(`Logged in as ${email}`)).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page.getByRole("button", { name: "Enter Eden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await first.close();
 });
 
@@ -49,7 +49,8 @@ test("guests register to keep their name, then become friends", async ({ guest, 
   const [ash, birch, cedar] = [await guest("Ash"), await guest("Birch"), await guest("Cedar")];
   const emails = [unique("ash"), unique("birch")];
   for (const [i, page] of [ash, birch].entries()) {
-    await page.getByText("Register to keep your nickname").click();
+    await page.getByRole("link", { name: "Register to keep your nickname" }).click();
+    await expect(page.getByRole("heading", { name: "Keep your nickname" })).toBeVisible();
     await enterCode(page, emails[i]);
     await expect(page.getByText(`Logged in as ${emails[i]}`)).toBeVisible();
     await expect(page.getByText(`Hi, ${["Ash", "Birch"][i]}.`)).toBeVisible();
@@ -58,7 +59,7 @@ test("guests register to keep their name, then become friends", async ({ guest, 
   const here = (page: Page) => page.getByRole("region", { name: "People here" });
 
   await here(cedar).getByRole("button", { name: "Ash" }).click();
-  await expect(cedar.getByText("Register on the home page to add friends.")).toBeVisible();
+  await expect(cedar.getByRole("link", { name: "Register" })).toBeVisible();
   await here(ash).getByRole("button", { name: "Cedar" }).click();
   await ash.getByRole("button", { name: "Add friend" }).click();
   await expect(ash.getByText("They're here as a guest.")).toBeVisible();

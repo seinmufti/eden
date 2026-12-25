@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const code = String(body.code).replace(/\s/g, "");
   let nickname: string | null = null;
   if (body.nickname !== undefined) {
-    if (body.ageConfirmed !== true) return fail("You need to be 18 or older to use Eden.", 400);
+    if (body.ageConfirmed !== true) return fail("You need to be 18 or older to use Stroll.", 400);
     nickname = cleanNickname(body.nickname);
     if (!nickname) return fail("Pick a nickname between 2 and 24 characters, with at least one letter or number.", 400);
   }
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     null, "finish_email", email, hashCode(email, code), await readSession(), randomUUID(), nickname, address,
   );
   if (result === "wrong") return fail("That code is wrong or has expired.", 400);
-  if (result === "banned") return fail("You're banned from Eden right now.", 403);
+  if (result === "banned") return fail("You're banned from Stroll right now.", 403);
   if (result === "busy") return fail("A lot of people are arriving at once. Try again in a minute.", 429);
   if (result === "new") return Response.json({ needsNickname: true });
   await startSession(user!);

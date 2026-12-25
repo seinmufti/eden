@@ -7,15 +7,15 @@ import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
 import { captureOptions, micSettings } from "@/lib/mic";
 import type { MatchCounts, MatchMode } from "@/lib/types";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
 const COUNT_MS = 5000;
 const MAX_INTERESTS = 5;
 
-const strong = "h-10 rounded-full bg-bloom px-5 text-sm font-bold text-soil hover:bg-bloom-bright disabled:opacity-60";
-const quiet = "h-10 rounded-full border border-edge px-5 text-sm font-semibold hover:bg-edge disabled:opacity-60";
+const strong = "h-10 rounded-lg bg-night px-5 text-sm font-bold text-white hover:bg-night-soft disabled:opacity-60";
+const quiet = "h-10 rounded-lg border border-line px-5 text-sm font-semibold hover:bg-curb disabled:opacity-60";
 
 type Stage = { at: "start" } | { at: "waiting" } | { at: "matched"; room: string };
 
@@ -52,18 +52,18 @@ function Count({ counts, mode }: { counts: MatchCounts | null; mode: MatchMode }
   );
 }
 
-/** You, and a flower that keeps changing until someone turns up. */
+/** You, and someone who keeps changing until a real person turns up. */
 function Searching({ nickname }: { nickname: string }) {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setTurn((current) => current + 1), 900);
+    const timer = setInterval(() => setTurn((current) => current + 1), 1400);
     return () => clearInterval(timer);
   }, []);
   return (
-    <div className="flex items-center gap-4">
-      <Bloom name={nickname} className="size-[min(6rem,24svh)] animate-turn" />
-      <Bloom key={turn} name={STRANGERS[turn % STRANGERS.length]} className="size-[min(6rem,24svh)] animate-pop opacity-60" />
+    <div className="flex items-center">
+      <Face name={nickname} className="size-[min(6rem,22svh)]" />
+      <Face key={turn} name={STRANGERS[turn % STRANGERS.length]} left className="mt-[min(2.5rem,9svh)] -ml-3 size-[min(6rem,22svh)] animate-pop" />
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function Meet({
     else if (data) {
       setError(null);
       setStage({ at: "matched", room: data });
-    } else setError(error ? "Having trouble reaching Eden. Still trying." : null);
+    } else setError(error ? "Having trouble reaching Stroll. Still trying." : null);
   });
 
   const counts = useCounts(stage.at === "start");
@@ -114,7 +114,7 @@ export function Meet({
     };
   }, [waiting]);
 
-  // Going to another page inside Eden also has to stop the search or the match.
+  // Going to another page inside Stroll also has to stop the search or the match.
   const abandon = useEffectEvent(() => {
     if (stage.at === "waiting") void call("stop_matching");
     if (stage.at === "matched") void call("leave_room", { room: stage.room });
@@ -179,10 +179,10 @@ export function Meet({
               {next}
             </div>
           }
-          whenEnded={<p className="text-mist">Press Next to meet someone else.</p>}
+          whenEnded={<p className="text-muted">Press Next to meet someone else.</p>}
         />
         {error && (
-          <p role="alert" className="fixed inset-x-4 bottom-24 rounded-3xl bg-edge p-4 text-center">
+          <p role="alert" className="fixed inset-x-4 bottom-24 rounded-xl bg-curb p-4 text-center">
             {error}
           </p>
         )}
@@ -196,8 +196,8 @@ export function Meet({
         <>
           <Searching nickname={nickname} />
           <div role="status" className="flex flex-col gap-3">
-            <h1 className="font-display text-3xl font-bold">Looking for someone…</h1>
-            <p className="text-mist">
+            <h1 className="text-3xl font-bold">Looking for someone…</h1>
+            <p className="text-muted">
               {mode === "voice" ? "Your mic turns on when you're matched." : "This page changes as soon as someone turns up."}
             </p>
           </div>
@@ -218,9 +218,9 @@ export function Meet({
           }}
           className="flex flex-col gap-5"
         >
-          <h1 className="font-display text-3xl font-bold">Meet someone</h1>
+          <h1 className="text-3xl font-bold">Meet someone</h1>
           {!voice && (
-            <p className="text-mist">
+            <p className="text-muted">
               <Count counts={counts} mode="text" />
             </p>
           )}
@@ -229,18 +229,18 @@ export function Meet({
             {(["voice", "text"] as const).map((option) => (
               <label
                 key={option}
-                className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-edge px-4 py-2 has-checked:border-bloom has-checked:bg-bed"
+                className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 border-line px-4 py-2 has-checked:border-night has-checked:bg-paper"
               >
                 <input
                   type="radio"
                   name="mode"
                   checked={mode === option}
                   onChange={() => setMode(option)}
-                  className="size-5 shrink-0 accent-bloom"
+                  className="size-5 shrink-0 accent-night"
                 />
                 <span>
                   <span className="block font-semibold">{option === "voice" ? "Voice" : "Text"}</span>
-                  <span className="block text-sm text-mist tabular-nums">
+                  <span className="block text-sm text-muted tabular-nums">
                     <Count counts={counts} mode={option} />
                   </span>
                 </span>
@@ -249,13 +249,13 @@ export function Meet({
           </fieldset>)}
           <label className="flex flex-col gap-2">
             <span className="font-medium">Interests (optional)</span>
-            <span className="text-mist">Up to five, separated by commas. People who share one are matched first.</span>
+            <span className="text-muted">Up to five, separated by commas. People who share one are matched first.</span>
             <input
               value={interests}
               onChange={(event) => setInterests(event.target.value)}
               maxLength={140}
               placeholder="music, football"
-              className="h-11 rounded-full border border-edge bg-bed px-4 placeholder:text-mist"
+              className="h-11 rounded-lg border border-line bg-paper px-4 placeholder:text-muted"
             />
           </label>
           {error && (

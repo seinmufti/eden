@@ -18,7 +18,7 @@ export default defineConfig({
   },
   webServer: {
     command: "node db/dev.mjs",
-    env: { PORT: "3100", LOCAL_DB_PORT: "54331", LOCAL_DB: "temporary", EMAIL_OUTBOX: "test-results/outbox.txt" },
+    env: { PORT: "3100", DIST_DIR: ".next/e2e", LOCAL_DB_PORT: "54331", LOCAL_DB: "temporary", EMAIL_OUTBOX: "test-results/outbox.txt" },
     url: "http://localhost:3100",
     timeout: 90_000,
   },

@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { call } from "@/lib/call";
 import { explain } from "@/lib/errors";
-import { Bloom } from "./Bloom";
+import { Face } from "./Faces";
 import type { Person } from "@/lib/types";
 
 const REASONS = [
@@ -75,9 +76,9 @@ export function PersonDialog({
     );
   }
 
-  const button = "h-11 rounded-full px-5 font-semibold disabled:opacity-60";
-  const quiet = `${button} border border-edge hover:bg-edge`;
-  const strong = `${button} bg-bloom text-soil hover:bg-bloom-bright`;
+  const button = "h-11 rounded-lg px-5 font-semibold disabled:opacity-60";
+  const quiet = `${button} border border-line hover:bg-curb`;
+  const strong = `${button} bg-night text-white hover:bg-night-soft`;
 
   return (
     <dialog
@@ -88,11 +89,11 @@ export function PersonDialog({
       }}
       onClick={(event) => event.target === dialog.current && onClose()}
       aria-labelledby="person-name"
-      className="m-auto max-h-[calc(100svh-2rem)] w-[min(22rem,calc(100svw-2rem))] rounded-3xl bg-bed text-petal backdrop:bg-black/60"
+      className="m-auto max-h-[calc(100svh-2rem)] w-[min(22rem,calc(100svw-2rem))] rounded-xl bg-paper text-ink backdrop:bg-black/60"
     >
       <div className="flex flex-col gap-3 p-5">
-        <Bloom name={person.nickname} className="size-14" />
-        <h2 id="person-name" className="font-display text-xl font-semibold break-words">
+        <Face name={person.nickname} className="size-14" />
+        <h2 id="person-name" className="text-xl font-semibold break-words">
           {step === "report" ? `Report ${person.nickname}` : person.nickname}
         </h2>
 
@@ -113,8 +114,15 @@ export function PersonDialog({
             )}
             {friendship === "sent" && <p role="status">Friend request sent.</p>}
             {friendship === "friends" && <p role="status">You&apos;re friends.</p>}
-            {friendship === "guest" && <p>Register on the home page to add friends.</p>}
-            <p className="text-mist">
+            {friendship === "guest" && (
+              <p>
+                <Link href="/register" className="underline">
+                  Register
+                </Link>{" "}
+                to add friends.
+              </p>
+            )}
+            <p className="text-muted">
               {blocked
                 ? "You've blocked them. You don't see or hear them, and you won't be matched."
                 : "Blocking hides them from you and stops you being matched. They aren't told."}
@@ -131,7 +139,7 @@ export function PersonDialog({
         {step === "report" && (
           <form onSubmit={report} className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-mist">What happened? The recent messages here are saved with your report.</legend>
+              <legend className="mb-2 text-muted">What happened? The recent messages here are saved with your report.</legend>
               {REASONS.map((option) => (
                 <label key={option} className="flex cursor-pointer items-center gap-3 py-1">
                   <input
@@ -140,7 +148,7 @@ export function PersonDialog({
                     required
                     checked={reason === option}
                     onChange={() => setReason(option)}
-                    className="size-5 shrink-0 accent-bloom"
+                    className="size-5 shrink-0 accent-night"
                   />
                   {option}
                 </label>
@@ -148,13 +156,13 @@ export function PersonDialog({
             </fieldset>
             <label className="flex flex-col gap-2">
               <span>Details</span>
-              <span className="text-sm text-mist">Voice isn&apos;t recorded, so describe anything that was said aloud.</span>
+              <span className="text-sm text-muted">Voice isn&apos;t recorded, so describe anything that was said aloud.</span>
               <textarea
                 value={details}
                 onChange={(event) => setDetails(event.target.value)}
                 maxLength={900}
                 rows={3}
-                className="rounded-2xl border border-edge bg-soil px-4 py-3"
+                className="rounded-xl border border-line bg-pavement px-4 py-3"
               />
             </label>
             <button className={strong} disabled={busy}>
