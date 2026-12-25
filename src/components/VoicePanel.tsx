@@ -1,9 +1,11 @@
 "use client";
 
 import type { LocalAudioTrack, Room } from "livekit-client";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { callOptions, loadKrisp, MicProcessor, micSettings, onMicChange } from "@/lib/mic";
+import { watchTalking } from "@/lib/talking";
 import type { Person } from "@/lib/types";
 import { Face } from "./Faces";
 import { GearIcon, HangUpIcon, MicIcon } from "./icons";
@@ -28,8 +30,8 @@ const captureKey = () => {
 };
 
 /**
- * Voice for one room. A topic room shows its `people` large and starts as
- * listen-only; a match (`direct`) connects by itself with the microphone on.
+ * Voice for one room, which connects by itself with the microphone on.
+ * A topic room shows its `people` large; a match is `direct`.
  */
 export function VoicePanel({
   roomId,
@@ -50,6 +52,7 @@ export function VoicePanel({
   people?: Person[];
   onPerson: (person: Person) => void;
 }) {
+  const router = useRouter();
   const [state, setState] = useState<State>("off");
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [micOn, setMicOn] = useState(false);
@@ -57,7 +60,9 @@ export function VoicePanel({
   const [needsTap, setNeedsTap] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const room = useRef<Room | null>(null);
+  const talking = useRef<ReturnType<typeof watchTalking> | null>(null);
   const attempt = useRef(0);
+  const joined = useRef(false);
   const audio = useRef<HTMLDivElement>(null);
   const hiddenNow = useRef(hidden);
 
@@ -76,12 +81,19 @@ export function VoicePanel({
     attempt.current++;
     void room.current?.disconnect();
     room.current = null;
+    talking.current?.stop();
+    talking.current = null;
     audio.current?.replaceChildren();
     setState("off");
     setSpeakers([]);
     setMicOn(false);
     setNeedsTap(false);
   }, []);
+
+  function hangUp() {
+    leave();
+    router.push("/"); // Leaves the room too.
+  }
 
   const setMic = useCallback(async (on: boolean) => {
     setError(null);
@@ -158,7 +170,7 @@ export function VoicePanel({
               id: participant.identity,
               nickname: participant.name || "Someone",
               muted: !participant.isMicrophoneEnabled,
-              speaking: participant.isSpeaking,
+              speaking: talking.current?.has(participant.identity) ?? false,
             })),
           );
         };
@@ -177,7 +189,6 @@ export function VoicePanel({
           .on(RoomEvent.TrackUnmuted, refresh)
           .on(RoomEvent.LocalTrackPublished, refresh)
           .on(RoomEvent.LocalTrackUnpublished, refresh)
-          .on(RoomEvent.ActiveSpeakersChanged, refresh)
           .on(RoomEvent.AudioPlaybackStatusChanged, refresh)
           .on(RoomEvent.Reconnecting, () => !stale() && setState("reconnecting"))
           .on(RoomEvent.Reconnected, () => !stale() && setState("on"))
@@ -190,6 +201,7 @@ export function VoicePanel({
         await live.connect(pass.url, pass.token);
         if (stale()) return void live.disconnect();
         room.current = live;
+        talking.current = watchTalking(live, refresh);
         setState("on");
         refresh();
         if (withMic) await setMic(true);
@@ -206,12 +218,22 @@ export function VoicePanel({
 
   useEffect(() => {
     // Deferred so a mount that is undone straight away never connects.
-    const timer = direct ? setTimeout(() => void join(true)) : undefined;
-    return () => {
-      clearTimeout(timer);
+    // Only once, so losing the connection for a moment doesn't undo hanging up.
+    if (joined.current || !(direct || ready)) return;
+    const timer = setTimeout(() => {
+      joined.current = true;
+      void join(true);
+    });
+    return () => clearTimeout(timer);
+  }, [direct, ready, join]);
+
+  useEffect(
+    () => () => {
+      joined.current = false;
       leave();
-    };
-  }, [direct, join, leave]);
+    },
+    [leave],
+  );
 
   const button = people ? "h-10 rounded-full px-3 text-sm font-bold sm:h-12 sm:px-5 lg:px-7 lg:text-base short:sm:h-9 short:sm:px-3 short:sm:text-sm" : "h-9 rounded-lg px-4 text-sm font-semibold";
   const strong = `${button} ${people ? "bg-mint text-ink hover:bg-white" : "bg-night text-white hover:bg-night-soft"}`;
@@ -224,7 +246,7 @@ export function VoicePanel({
     <>
       <div className={`flex flex-wrap items-center gap-2 ${people ? "justify-center max-sm:gap-1.5 lg:gap-3" : ""}`}>
         {state === "off" && (
-          <button className={`${strong} disabled:opacity-60`} disabled={!ready} onClick={() => join(direct)}>
+          <button className={`${strong} disabled:opacity-60`} disabled={!ready} onClick={() => join(true)}>
             {direct ? "Reconnect voice" : "Join voice"}
           </button>
         )}
@@ -241,7 +263,7 @@ export function VoicePanel({
           </button>
         )}
         {state !== "off" && !direct && (
-          <button aria-label="Leave voice" title="Leave voice" onClick={leave} className={`${round} order-last bg-[#d62f49] text-white hover:bg-[#b8203f]`}>
+          <button aria-label="Hang up" title="Hang up" onClick={hangUp} className={`${round} order-last bg-[#d62f49] text-white hover:bg-[#b8203f]`}>
             <HangUpIcon className={icon} />
           </button>
         )}

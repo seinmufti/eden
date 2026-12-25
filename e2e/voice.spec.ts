@@ -34,22 +34,18 @@ const loudness = (page: Page) =>
     return peak;
   });
 
-test("a topic room: listen first, then speak, mute, block and leave", async ({ guest }) => {
+test("a topic room: in voice at once, then mute, block and leave", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   for (const page of [ash, birch]) await keepBeeps(page);
   for (const page of [ash, birch]) {
     await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Now Playing/ }).click();
-    await page.getByRole("button", { name: "Join voice" }).click();
-    await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
   }
-  await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
-  expect(await loudness(ash)).toBe(0);
-
-  await birch.getByRole("button", { name: "Turn on mic" }).click();
   // A beep isn't speech, so LiveKit doesn't always call it "speaking".
   await expect(voice(ash).getByRole("button", { name: /Birch.*(speaking|mic on)/ })).toBeVisible();
   await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
 
+  await ash.getByRole("button", { name: "Mute", exact: true }).click();
   await birch.getByRole("button", { name: "Mute", exact: true }).click();
   await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
   await birch.getByRole("button", { name: "Turn on mic" }).click();
@@ -60,7 +56,9 @@ test("a topic room: listen first, then speak, mute, block and leave", async ({ g
   await expect(voice(ash).getByRole("button", { name: /Birch.*blocked/ })).toBeVisible();
   expect(await loudness(ash)).toBe(0);
 
-  await birch.getByRole("button", { name: "Leave voice" }).click();
+  await birch.getByRole("button", { name: "Hang up" }).click();
+  await expect(birch.getByRole("link", { name: "Meet someone by voice" })).toBeVisible();
+  await expect(ash.getByText("Just you here")).toBeVisible();
   await expect(voice(ash).getByText("listening", { exact: true })).toHaveCount(1); // Only Ash is left in voice.
 });
 
@@ -69,10 +67,8 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
   await keepBeeps(birch, { auto: false, threshold: 0 });
   for (const page of [ash, birch]) {
     await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
-    await page.getByRole("button", { name: "Join voice" }).click();
-    await expect(page.getByRole("button", { name: "Turn on mic" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
   }
-  await birch.getByRole("button", { name: "Turn on mic" }).click();
   await expect(voice(ash).getByRole("button", { name: /Birch.*mic on/ })).toBeVisible();
   await ash.waitForTimeout(1500);
   expect(await loudness(ash)).toBeLessThan(0.001);
