@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { lookForText, pair, say, sql, test } from "./people";
+import { enterCode, newName, PASSWORD, unique } from "./register";
 
 // Everything that uses the matching queue stays in this file: there is only
 // one queue, and tests in a file run one after another.
@@ -12,7 +13,6 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
   await say(ash, "hi stranger");
   await expect(birch.getByText("hi stranger")).toBeVisible();
-  await expect(cedar.getByText("2 chatting")).toBeVisible();
   await cedar.screenshot({ path: "test-results/meet.png" });
 
   await ash.getByRole("button", { name: "Next", exact: true }).click();
@@ -30,7 +30,7 @@ test("strangers match, chat, press Next and never get the same person straight b
 
   // Stop goes home and ends the search; the button always starts a new one.
   // People who just met aren't paired again straight away, so pretend they passed.
-  await sql("update rooms set ended_at = ended_at - interval '5 minutes' where kind = 'match'");
+  await sql("update rooms set ended_at = ended_at - interval '11 minutes' where kind = 'match'");
   await ash.getByRole("link", { name: "Stop", exact: true }).click();
   await ash.getByRole("link", { name: "Meet someone by text" }).click();
   await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
@@ -112,4 +112,45 @@ test("fits a phone", async ({ guest }) => {
   const name = await ash.getByRole("heading", { name: "Birch" }).boundingBox();
   expect(name!.width).toBeGreaterThan(100);
   await ash.screenshot({ path: "test-results/phone-match.png" });
+});
+
+test("says everyone's asleep when nobody turns up, and keeps looking", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await ash.setViewportSize({ width: 375, height: 667 });
+  await lookForText(ash);
+  await expect(ash.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
+  await expect(ash.getByText("Everyone's sleeping")).toHaveCount(0);
+  await expect(ash.getByText("Everyone's sleeping")).toBeVisible({ timeout: 25_000 });
+  await ash.screenshot({ path: "test-results/asleep.png" });
+  await lookForText(birch);
+  for (const page of [ash, birch]) await expect(page.getByText("You're both here. Say hello.")).toBeVisible();
+});
+
+test("a guest who makes a friend in a match can register without leaving it", async ({ guest }) => {
+  const [dill, elm] = [await guest("Dill"), await guest("Elm")];
+  await pair(dill, elm);
+  await dill.getByRole("button", { name: "Add, block or report" }).click();
+  await dill.getByRole("button", { name: "Add friend" }).click();
+  await dill.getByRole("button", { name: "Cancel" }).click();
+  await elm.getByRole("button", { name: "Accept" }).click();
+  await expect(elm.getByText("You and Dill are friends.")).toBeVisible();
+  await expect(dill.getByText("You and Elm are friends.")).toBeVisible({ timeout: 15_000 });
+  await elm.setViewportSize({ width: 375, height: 700 });
+  await elm.screenshot({ path: "test-results/save-friends.png" });
+  await elm.getByRole("button", { name: "Not now" }).click();
+  await expect(elm.getByText("You and Dill are friends.")).toHaveCount(0);
+
+  const opened = dill.waitForEvent("popup");
+  await dill.getByRole("link", { name: "Create account" }).click();
+  const register = await opened;
+  await enterCode(register, unique("dill"));
+  const name = newName("dill");
+  await register.getByLabel("Username").fill(name);
+  await register.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await register.getByRole("button", { name: "Create account" }).click();
+  await expect(register.getByRole("region", { name: "Friends" }).getByText("Elm")).toBeVisible();
+  await dill.bringToFront();
+  await expect(dill.getByText("You and Elm are friends.")).toHaveCount(0, { timeout: 15_000 });
+  await say(dill, "Still here");
+  await expect(elm.getByText("Still here")).toBeVisible();
 });

@@ -32,10 +32,9 @@ function useLiveNow() {
 }
 
 /** Starts looking for a stranger straight away. */
-function MeetButton({ mode, live }: { mode: MatchMode; live: LiveNow | null }) {
+function MeetButton({ mode }: { mode: MatchMode }) {
   const voice = mode === "voice";
   const Icon = voice ? MicIcon : FeedbackIcon;
-  const chatting = live?.matches[mode].chatting ?? 0;
   return (
     <Link
       href={`/meet?by=${mode}`}
@@ -45,10 +44,7 @@ function MeetButton({ mode, live }: { mode: MatchMode; live: LiveNow | null }) {
         <span className="text-2xl leading-tight font-extrabold lg:text-[min(2.25rem,8svh)]">
           Meet someone <span className="whitespace-nowrap">by {mode}</span>
         </span>
-        <span className="flex items-center gap-2 text-sm font-semibold text-white/75 tabular-nums sm:text-base">
-          <Icon className={`size-5 shrink-0 ${voice ? "text-mint" : "text-pink"}`} />
-          {live ? `${chatting} ${voice ? "in calls" : "chatting"}` : <>&nbsp;</>}
-        </span>
+        <Icon className={`size-6 shrink-0 ${voice ? "text-mint" : "text-pink"}`} />
       </span>
       <Face
         name={voice ? "mint826" : "pink6027"}
@@ -59,7 +55,7 @@ function MeetButton({ mode, live }: { mode: MatchMode; live: LiveNow | null }) {
   );
 }
 
-/** Everything on the home screen that shows live numbers, which update together. */
+/** Everything on the home screen that shows who is where, which updates together. Nothing says when nobody is. */
 export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: boolean }) {
   const live = useLiveNow();
   const busy = live?.rooms.filter((room) => room.people > 0) ?? [];
@@ -67,8 +63,8 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
   return (
     <div className="flex flex-col gap-7 sm:gap-8">
       <div className="flex gap-3 max-sm:flex-col sm:gap-4">
-        {voice && <MeetButton mode="voice" live={live} />}
-        <MeetButton mode="text" live={live} />
+        {voice && <MeetButton mode="voice" />}
+        <MeetButton mode="text" />
       </div>
       <section aria-label="Rooms" className="flex flex-col gap-3 sm:gap-4">
         <h1 className="text-xl font-bold sm:text-2xl">Rooms</h1>
@@ -83,13 +79,15 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
                   className="flex h-full min-h-20 flex-col justify-between gap-3 rounded-2xl p-4 text-white sm:min-h-36 sm:p-5 transition-[translate,filter] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
                 >
                   <span className="text-lg leading-tight font-extrabold sm:text-xl">{room.name}</span>
-                  <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
-                    <Places people={people} limit={room.limit} className="h-3 flex-1" />
-                    <span>
-                      {people}/{room.limit}
-                      <span className="sr-only"> people</span>
+                  {people > 0 && (
+                    <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
+                      <Places people={people} limit={room.limit} className="h-3 flex-1" />
+                      <span>
+                        {people}/{room.limit}
+                        <span className="sr-only"> people</span>
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </Link>
               </li>
             );
@@ -97,16 +95,12 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
         </ul>
       </section>
 
-      <aside aria-labelledby="live-now" className="flex flex-col gap-3 rounded-2xl bg-paper p-4 sm:px-6 sm:py-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      {busy.length > 0 && (
+        <aside aria-labelledby="live-now" className="flex flex-col gap-3 rounded-2xl bg-paper p-4 sm:px-6 sm:py-5">
           <h2 id="live-now" className="flex items-center gap-2 text-lg font-bold">
             <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-go" />
             Live now
           </h2>
-          {live && <p className="text-sm text-muted tabular-nums">{live.online} online</p>}
-        </div>
-
-        {busy.length > 0 && (
           <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
             {busy.map((room) => (
               <li key={room.id}>
@@ -128,8 +122,8 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
               </li>
             ))}
           </ul>
-        )}
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }

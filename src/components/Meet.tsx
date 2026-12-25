@@ -12,6 +12,7 @@ import { Face } from "./Faces";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
+const QUIET_MS = 15_000;
 
 const strong = "h-10 rounded-lg bg-night px-5 text-sm font-bold text-white hover:bg-night-soft disabled:opacity-60";
 const quiet = "h-10 rounded-lg border border-line px-5 text-sm font-semibold hover:bg-curb disabled:opacity-60";
@@ -33,6 +34,20 @@ function Searching({ nickname, still }: { nickname: string; still: boolean }) {
       <Face name={nickname} className="size-[min(6rem,22svh)]" />
       <Face key={turn} name={STRANGERS[turn % STRANGERS.length]} left className="mt-[min(2.5rem,9svh)] -ml-3 size-[min(6rem,22svh)] animate-pop" />
     </div>
+  );
+}
+
+/** Shows up when nobody has been found for a while. The search goes on meanwhile. */
+function Asleep() {
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setQuiet(true), QUIET_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p role="status" className="min-h-14 text-center text-lg text-balance text-muted">
+      {quiet && "Everyone's sleeping 😴 Come back in a couple of hours, it'll be more alive."}
+    </p>
   );
 }
 
@@ -177,10 +192,12 @@ export function Meet({
               {asking ? "Allow your microphone…" : "Looking for someone…"}
             </h1>
           </div>
-          {error && (
+          {error ? (
             <p role="alert" className="text-center text-alert">
               {error}
             </p>
+          ) : (
+            waiting && <Asleep />
           )}
           <Link href="/" className={`${quiet} flex items-center self-center`}>
             Stop looking

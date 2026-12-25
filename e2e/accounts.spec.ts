@@ -1,27 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { pair, say, sql, test } from "./people";
+import { sql, test } from "./people";
+import { codeFor, enterCode, newName, PASSWORD, unique } from "./register";
 
 // A room of its own, because the other files' tests run at the same time.
 test.beforeAll(() =>
   sql("insert into rooms (kind, name) select 'public', 'Greenhouse' where not exists (select 1 from rooms where name = 'Greenhouse')"),
 );
-
-const codeFor = (email: string) =>
-  readFileSync("test-results/outbox.txt", "utf8").trim().split("\n").filter((line) => line.startsWith(email + " ")).at(-1)!.split(" ")[1];
-
-const unique = (name: string) => `${name}-${Date.now()}@example.com`;
-const newName = (name: string) => `${name}_${Date.now().toString(36)}`;
-
-async function enterCode(page: Page, email: string) {
-  await page.getByLabel(/^Email/).fill(email);
-  await page.getByRole("button", { name: "Send code" }).click();
-  await expect(page.getByLabel(/^Code/)).toBeVisible();
-  await page.getByLabel(/^Code/).fill(codeFor(email));
-  await page.getByRole("button", { name: "Continue" }).click();
-}
-
-const PASSWORD = "a long walk";
 
 async function logIn(page: Page, login: string, password = PASSWORD) {
   await page.goto("/");
@@ -161,33 +145,4 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await birch.goto("/"); // The new password logged the first browser out.
   await expect(birch.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await elsewhere.close();
-});
-
-test("a guest who makes a friend in a match can register without leaving it", async ({ guest }) => {
-  const [dill, elm] = [await guest("Dill"), await guest("Elm")];
-  await pair(dill, elm);
-  await dill.getByRole("button", { name: "Add, block or report" }).click();
-  await dill.getByRole("button", { name: "Add friend" }).click();
-  await dill.getByRole("button", { name: "Cancel" }).click();
-  await elm.getByRole("button", { name: "Accept" }).click();
-  await expect(elm.getByText("You and Dill are friends.")).toBeVisible();
-  await expect(dill.getByText("You and Elm are friends.")).toBeVisible({ timeout: 15_000 });
-  await elm.setViewportSize({ width: 375, height: 700 });
-  await elm.screenshot({ path: "test-results/save-friends.png" });
-  await elm.getByRole("button", { name: "Not now" }).click();
-  await expect(elm.getByText("You and Dill are friends.")).toHaveCount(0);
-
-  const opened = dill.waitForEvent("popup");
-  await dill.getByRole("link", { name: "Create account" }).click();
-  const register = await opened;
-  await enterCode(register, unique("dill"));
-  const name = newName("dill");
-  await register.getByLabel("Username").fill(name);
-  await register.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await register.getByRole("button", { name: "Create account" }).click();
-  await expect(register.getByRole("region", { name: "Friends" }).getByText("Elm")).toBeVisible();
-  await dill.bringToFront();
-  await expect(dill.getByText("You and Elm are friends.")).toHaveCount(0, { timeout: 15_000 });
-  await say(dill, "Still here");
-  await expect(elm.getByText("Still here")).toBeVisible();
 });

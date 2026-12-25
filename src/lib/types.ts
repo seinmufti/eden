@@ -26,8 +26,6 @@ export type MatchMode = "voice" | "text";
 export type MatchCounts = Record<MatchMode, { searching: number; chatting: number }>;
 
 export type LiveNow = {
-  online: number;
-  matches: MatchCounts;
   rooms: (RoomSummary & { names: string[] })[];
 };
 

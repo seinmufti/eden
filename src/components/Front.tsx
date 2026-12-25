@@ -1,14 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
-import { callAs } from "@/lib/db";
 import { DictionaryEntry } from "./DictionaryEntry";
 import { Wordmark } from "./Faces";
-import { OnlineCount } from "./OnlineCount";
 import { Passersby } from "./Passersby";
 
 /** The look of the pages where people come in: Stroll on one side, a form on the other. */
-export async function Front({ children }: { children: ReactNode }) {
-  const online = Number(await callAs(null, "online_count"));
+export function Front({ children }: { children: ReactNode }) {
   const seed = randomUUID().slice(0, 8);
   return (
     <main className="grid flex-1 grid-rows-[auto_1fr] sm:grid-cols-2 sm:grid-rows-1">
@@ -19,7 +16,6 @@ export async function Front({ children }: { children: ReactNode }) {
         <div className="my-auto flex flex-col items-start gap-3 px-5 py-5 sm:gap-[min(1.75rem,3.5svh)] sm:px-[clamp(1.5rem,4vw,5rem)] sm:py-4">
           <p className="text-[clamp(1.75rem,min(4.6vw,10svh),5.5rem)] leading-[1.05] font-black tracking-tight text-balance">Bump into someone new.</p>
           <DictionaryEntry />
-          <OnlineCount initial={online} />
         </div>
         <Passersby seed={seed} />
       </div>
