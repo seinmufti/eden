@@ -7,7 +7,7 @@ export function DictionaryEntry() {
   return (
     <div
       style={{ clipPath: TORN }}
-      className="w-full max-w-[25rem] -rotate-1 bg-[#f6f0e1] px-5 pt-2 pb-1 text-justify font-serif text-[0.8rem] leading-[1.4] text-ink hyphens-auto sm:text-sm sm:leading-[1.4] short:hidden"
+      className="w-full max-w-[30rem] text-pretty -rotate-1 bg-[#f6f0e1] px-5 pt-2 pb-1 text-justify font-serif text-[0.8rem] leading-[1.4] text-ink hyphens-auto sm:text-sm sm:leading-[1.4] short:hidden"
     >
       <p aria-hidden="true" className="flex justify-between border-b border-ink/40 pb-0.5 text-xs font-bold tracking-wide">
         <span>STROKER</span>
