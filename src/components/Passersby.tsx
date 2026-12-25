@@ -14,7 +14,7 @@ export function Passersby({ seed }: { seed: string }) {
   return (
     <div
       aria-hidden="true"
-      className="@container-[size] relative h-[min(21rem,36svh)] shrink-0 overflow-hidden [--outside:#fff] max-sm:h-16"
+      className="@container-[size] relative h-[min(21rem,26svh)] shrink-0 overflow-hidden [--outside:#fff] max-sm:h-16"
     >
       {turns.map((turn, index) => {
         const name = `${seed}-${index}-${turn}`;

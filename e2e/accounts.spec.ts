@@ -21,12 +21,23 @@ async function enterCode(page: Page, email: string) {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
-test("register with a code, then log out", async ({ browser }) => {
+const PASSWORD = "a long walk";
+
+async function logIn(page: Page, login: string, password = PASSWORD) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Username or email").fill(login);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Password", { exact: true }).press("Enter");
+}
+
+test("register with a code, log out, then log in with a password", async ({ browser }) => {
   const email = unique("fern");
   const first = await browser.newContext();
   const page = await first.newPage();
   await page.goto("/");
-  await page.getByRole("button", { name: "Log in or register" }).click();
+  await page.getByRole("button", { name: "Register" }).click();
+  await expect(page.getByRole("heading", { name: "Create a new account" })).toBeVisible();
   await page.getByLabel(/^Email/).fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page.getByLabel(/^Code/)).toBeVisible();
@@ -37,12 +48,25 @@ test("register with a code, then log out", async ({ browser }) => {
   await page.getByRole("button", { name: "Continue" }).click();
   const name = newName("fern");
   await page.getByLabel(/^Username/).fill(name);
+  await page.getByLabel("Password", { exact: true }).fill("short");
   await page.getByLabel("I'm 18 or older").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused(); // Too short.
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText(`Hi, ${name}.`)).toBeVisible();
   await expect(page.getByText(`Logged in as ${email}`)).toBeVisible();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
+
+  await logIn(page, name, "not my password");
+  await expect(page.getByText("Wrong username, email or password.")).toBeVisible();
+  await logIn(page, name.toUpperCase());
+  await expect(page.getByText(`Hi, ${name}.`)).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
+  await logIn(page, email);
+  await expect(page.getByText(`Hi, ${name}.`)).toBeVisible();
   await first.close();
 });
 
@@ -53,13 +77,14 @@ test("guests register for a username, then become friends", async ({ guest, brow
   const names = [newName("ash"), newName("birch")];
   let lastCode = 0;
   for (const [i, page] of [ash, birch].entries()) {
-    await page.getByRole("link", { name: "Register to get a username" }).click();
-    await expect(page.getByRole("heading", { name: "Get a username" })).toBeVisible();
+    await page.getByRole("link", { name: "Create an account" }).click();
+    await expect(page.getByRole("heading", { name: "Create a new account" })).toBeVisible();
     await enterCode(page, emails[i]);
     lastCode = Date.now();
     await expect(page.getByLabel("Username")).toHaveValue(["ash", "birch"][i]);
     await expect(page.getByLabel("I'm 18 or older")).toHaveCount(0); // They said so on the way in.
     await page.getByLabel("Username").fill(names[0]);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.screenshot({ path: "test-results/username.png" });
     if (i === 1) {
       await page.getByRole("button", { name: "Create account" }).click();
@@ -101,13 +126,24 @@ test("guests register for a username, then become friends", async ({ guest, brow
   const elsewhere = await browser.newContext();
   const phone = await elsewhere.newPage();
   await phone.goto("/");
-  await phone.getByRole("button", { name: "Log in or register" }).click();
+  await phone.getByRole("button", { name: "Log in" }).click();
+  await phone.getByRole("button", { name: "Forgot your password?" }).click();
+  await expect(phone.getByRole("heading", { name: "Reset your password" })).toBeVisible();
   await phone.waitForTimeout(Math.max(0, 46_000 - (Date.now() - lastCode))); // Codes are at least 45 seconds apart.
   await enterCode(phone, emails[1]);
+  await expect(phone.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await phone.getByLabel("Password", { exact: true }).fill("another long walk");
+  await phone.getByRole("button", { name: "Save and log in" }).click();
   await expect(phone.getByText(`Hi, ${names[1]}.`)).toBeVisible();
   await expect(phone.getByRole("region", { name: "Friends" }).getByText(names[0])).toBeVisible();
   await phone.getByRole("button", { name: `Remove ${names[0]}` }).click();
   await phone.getByRole("button", { name: `Really remove ${names[0]}` }).click();
   await expect(phone.getByText("Nobody yet.")).toBeVisible();
+  await phone.getByRole("button", { name: "Log out" }).click();
+  await expect(phone.getByRole("button", { name: "Start strolling" })).toBeVisible();
+  await logIn(phone, names[1]);
+  await expect(phone.getByText("Wrong username, email or password.")).toBeVisible();
+  await logIn(phone, names[1], "another long walk");
+  await expect(phone.getByText(`Hi, ${names[1]}.`)).toBeVisible();
   await elsewhere.close();
 });

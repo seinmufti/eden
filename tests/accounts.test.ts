@@ -8,8 +8,8 @@ afterAll(() => pool.end());
 
 const newEmail = () => `${randomUUID()}@example.com`;
 const send = (email: string, hash = "right", ip: string | null = null) => call<string>(null, "start_email_code", email, hash, ip);
-const finish = (email: string, hash = "right", current: string | null = null, username: string | null = null) =>
-  call<{ result: string; user?: string; guest?: boolean }>(null, "finish_email", email, hash, current, randomUUID(), username, null);
+const finish = (email: string, hash = "right", current: string | null = null, username: string | null = null, password = username && "hashed") =>
+  call<{ result: string; user?: string; guest?: boolean; username?: string }>(null, "finish_email", email, hash, current, randomUUID(), username, password, null);
 
 const newName = () => `u_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
 const addAccount = (id: string, username = newName()) =>
@@ -29,7 +29,7 @@ type Friends = { friends: { id: string; online: boolean; room: { name: string } 
 const friendsOf = (id: string) => call<Friends>(id, "my_friends");
 
 describe("email codes", () => {
-  it("asks a new person for a username, then logs them in to the same account later", async () => {
+  it("asks a new person for a username, then only for a new password later", async () => {
     const email = newEmail();
     expect(await send(email)).toBe("ok");
     expect(await finish(email)).toEqual({ result: "new", guest: false });
@@ -40,7 +40,11 @@ describe("email codes", () => {
     expect(await finish(email)).toEqual({ result: "wrong" }); // Codes work once.
     await pool.query("delete from email_sends");
     await send(email);
-    expect(await finish(email)).toEqual({ result: "ok", user });
+    expect(await finish(email)).toEqual({ result: "known", username: name });
+    expect(await finish(email, "right", null, null, "changed")).toEqual({ result: "ok", user });
+    expect(await call(null, "start_login", name, name, null)).toEqual({ result: "ok", user, password_hash: "changed" });
+    expect(await call(null, "start_login", email, email, null)).toMatchObject({ user });
+    expect(await call(user!, "my_status")).not.toHaveProperty("password_hash");
   });
 
   it("keeps a guest's identity when they register, but not someone else's account", async () => {
@@ -96,6 +100,31 @@ describe("email codes", () => {
     const email = newEmail();
     await send(email);
     expect(await finish(email, "right", guest)).toEqual({ result: "banned" });
+  });
+});
+
+describe("passwords", () => {
+  it("match only themselves", async () => {
+    const { checkPassword, hashPassword } = await import("../src/lib/password");
+    const saved = await hashPassword("correct horse");
+    expect(saved).not.toContain("horse");
+    expect(await hashPassword("correct horse")).not.toBe(saved);
+    expect(await checkPassword("correct horse", saved)).toBe(true);
+    expect(await checkPassword("Correct horse", saved)).toBe(false);
+    for (const nothing of [null, undefined, "", "x.", "."]) expect(await checkPassword("", nothing)).toBe(false);
+  });
+
+  it("can only be guessed a few times", async () => {
+    const start = async (login: string, ip: string | null = null) =>
+      (await call<{ result: string }>(null, "start_login", login, login, ip)).result;
+    const name = newName();
+    const tries = await Promise.all(Array.from({ length: 12 }, () => start(name)));
+    expect(tries.filter((result) => result === "ok")).toHaveLength(10);
+    await call(null, "finish_login", name);
+    expect(await start(name)).toBe("ok");
+    const visitor = randomUUID();
+    for (let i = 0; i < 30; i++) expect(await start(newName(), visitor)).toBe("ok");
+    expect(await start(newName(), visitor)).toBe("slow_down");
   });
 });
 

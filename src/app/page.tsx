@@ -109,7 +109,7 @@ async function HomeContent() {
         {status.email && <p className="text-sm break-words text-muted">Logged in as {status.email}</p>}
         {!status.email && emailIsSetUp() && (
           <Link href="/register" className="flex items-center justify-between gap-4 rounded-2xl bg-paper p-4 font-semibold hover:bg-curb sm:px-6 sm:py-5">
-            You&apos;re a guest. Register to get a username
+            You&apos;re a guest. Create an account
             <span aria-hidden="true">→</span>
           </Link>
         )}

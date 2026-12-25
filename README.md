@@ -14,7 +14,7 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 - The rules live in database functions (`db/migrations`), which check who is asking every time.
 - A guest is a signed cookie. Clearing cookies makes someone a new person.
 - Open rooms ask for news every two seconds.
-- Registering and logging in both use a code sent by email (`src/lib/email.ts`). Only people with an account can have friends.
+- Registering and resetting a password use a code sent by email (`src/lib/email.ts`). Logging in uses a username or email and a password (`src/lib/password.ts`). Only people with an account can have friends.
 - `public/mic-gate.js` runs on the audio thread and sends the microphone only while it is loud enough.
 
 ## Hosting

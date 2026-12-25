@@ -16,3 +16,7 @@ export function cleanUsername(input: unknown): string | null {
   const name = input.trim().toLowerCase();
   return /^[a-z0-9_]{3,20}$/.test(name) ? name : null;
 }
+
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 200;
+export const PASSWORD_RULE = `Use at least ${PASSWORD_MIN} characters.`;

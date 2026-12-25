@@ -6,18 +6,21 @@ import { BASE_PATH } from "@/lib/base-path";
 import { toUsername, USERNAME_MAX, USERNAME_MIN, USERNAME_RULE } from "@/lib/username";
 import { AgeCheck } from "./AgeCheck";
 import { Face } from "./Faces";
+import { field, PasswordField, SubmitButton } from "./fields";
 
-type Step = "email" | "code" | "username";
+/** "account" is for a new address, "password" for one that already has an account. */
+type Step = "email" | "code" | "account" | "password";
+type Answer = { sent?: boolean; next?: "account" | "password"; guest?: boolean; username?: string; done?: boolean };
 
-const field = "h-11 rounded-lg border border-line bg-pavement px-4 text-base";
-
-/** Registers or logs in with a code sent by email. A guest's nickname is offered as their username. */
-export function EmailForm({ nickname = "" }: { nickname?: string }) {
+/** Checks an email address with a code, then asks for a username and password, or only a new
+ * password if it has an account. A guest's nickname is offered as their username. */
+export function EmailForm({ title, nickname = "" }: { title: string; nickname?: string }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [username, setUsername] = useState(() => toUsername(nickname));
+  const [password, setPassword] = useState("");
   const [guest, setGuest] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,7 +36,7 @@ export function EmailForm({ nickname = "" }: { nickname?: string }) {
         body: JSON.stringify(body),
       });
       const answer = await response.json();
-      if (response.ok) return answer as { needsUsername?: boolean; guest?: boolean; done?: boolean };
+      if (response.ok) return answer as Answer;
       setError(answer.error);
     } catch {
       setError("Can't reach Stroll. Check your connection and try again.");
@@ -50,17 +53,25 @@ export function EmailForm({ nickname = "" }: { nickname?: string }) {
       if (await post({ email })) setStep("code");
       return;
     }
-    if (step === "username" && username.length < USERNAME_MIN) return setError(USERNAME_RULE);
-    const answer = await post(step === "code" ? { email, code } : { email, code, username, ageConfirmed });
-    if (answer?.needsUsername) {
+    if (step === "account" && username.length < USERNAME_MIN) return setError(USERNAME_RULE);
+    const answer = await post(
+      step === "code"
+        ? { email, code }
+        : { email, code, password, ...(step === "account" && { username, ageConfirmed }) },
+    );
+    if (answer?.next) {
       setGuest(Boolean(answer.guest));
-      setStep("username");
+      if (answer.username) setUsername(answer.username);
+      setStep(answer.next);
     }
     if (answer?.done) router.refresh();
   }
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <h2 className="text-xl leading-tight font-bold">
+        {step === "account" ? "Create a new account" : step === "password" ? "Choose a new password" : title}
+      </h2>
       {step === "email" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Email</span>
@@ -91,9 +102,19 @@ export function EmailForm({ nickname = "" }: { nickname?: string }) {
           />
         </label>
       )}
-      {step === "username" && (
+      {step === "password" && (
         <>
-          <Face key={username} name={username} className="size-[min(5rem,20svh)] animate-pop self-center" />
+          <input type="hidden" name="username" autoComplete="username" value={username} />
+          <p className="flex items-center gap-3 font-semibold">
+            <Face name={username} className="size-10" />
+            {username}
+          </p>
+          <PasswordField value={password} onChange={setPassword} fresh autoFocus />
+        </>
+      )}
+      {step === "account" && (
+        <>
+          <Face key={username} name={username} className="size-[min(4.5rem,10svh)] animate-pop self-center" />
           <label className="flex flex-col gap-2">
             <span className="font-medium">Username</span>
             <input
@@ -108,6 +129,7 @@ export function EmailForm({ nickname = "" }: { nickname?: string }) {
               className={field}
             />
           </label>
+          <PasswordField value={password} onChange={setPassword} fresh />
           {!guest && (
             <AgeCheck checked={ageConfirmed} onChange={setAgeConfirmed} />
           )}
@@ -118,12 +140,9 @@ export function EmailForm({ nickname = "" }: { nickname?: string }) {
           {error}
         </p>
       )}
-      <button
-        aria-disabled={busy}
-        className="h-11 rounded-lg bg-night px-6 font-bold text-white transition-colors hover:bg-night-soft aria-disabled:bg-curb aria-disabled:text-muted"
-      >
-        {busy ? "One moment…" : step === "email" ? "Send code" : step === "code" ? "Continue" : "Create account"}
-      </button>
+      <SubmitButton busy={busy}>
+        {{ email: "Send code", code: "Continue", account: "Create account", password: "Save and log in" }[step]}
+      </SubmitButton>
       {step === "code" && (
         <button
           type="button"
