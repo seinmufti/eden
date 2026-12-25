@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { NumbersTable } from "@/components/NumbersTable";
 import { ReportCard } from "@/components/ReportCard";
 import { callAs } from "@/lib/db";
-import type { Report, VisitDay } from "@/lib/types";
+import type { MatchDay, Report, VisitDay } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
+
+const length = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
 export default function AdminPage() {
   return (
@@ -17,10 +20,11 @@ export default function AdminPage() {
 async function Reports() {
   const { id, status } = await requireVisitor();
   if (!status.is_admin) notFound();
-  const [reports, feedback, visits] = await Promise.all([
+  const [reports, feedback, visits, matches] = await Promise.all([
     callAs<Report[]>(id, "open_reports"),
     callAs<{ id: number; author_name: string; body: string }[]>(id, "recent_feedback"),
     callAs<VisitDay[]>(id, "recent_visits"),
+    callAs<MatchDay[]>(id, "recent_matches"),
   ]);
 
   return (
@@ -50,37 +54,34 @@ async function Reports() {
           </li>
         ))}
       </ul>
-      <h2 className="mt-12 text-3xl font-semibold">Visitors</h2>
-      {visits.length === 0 ? (
-        <p className="mt-6 text-muted">Nobody yet.</p>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left whitespace-nowrap tabular-nums">
-            <thead className="text-sm text-muted">
-              <tr>
-                {["Day", "From", "Visited", "Entered", "Joined a group", "Got matched", "Wrote"].map((title) => (
-                  <th key={title} scope="col" className="py-2 pr-4 font-semibold">
-                    {title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-curb">
-              {visits.map((row) => (
-                <tr key={`${row.day} ${row.from_meta}`}>
-                  {[row.day, row.from_meta ? "Instagram/Facebook" : "Elsewhere", row.visits, row.entered, row.joined, row.matched, row.wrote].map(
-                    (value, index) => (
-                      <td key={index} className="py-2 pr-4">
-                        {value}
-                      </td>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <NumbersTable
+        title="Visitors"
+        empty="Nobody yet."
+        columns={["Day", "From", "Visited", "Entered", "Joined a group", "Got matched", "Wrote"]}
+        rows={visits.map((row) => [
+          row.day,
+          row.from_meta ? "Instagram/Facebook" : "Elsewhere",
+          row.visits,
+          row.entered,
+          row.joined,
+          row.matched,
+          row.wrote,
+        ])}
+      />
+      <NumbersTable
+        title="1-on-1 chats"
+        empty="None yet."
+        columns={["Day", "By", "Chats", "Typical length", "Longest", "Messages", "Both wrote"]}
+        rows={matches.map((row) => [
+          row.day,
+          row.mode === "voice" ? "Voice" : "Text",
+          row.chats,
+          length(row.typical_seconds),
+          length(row.longest_seconds),
+          row.messages,
+          row.both_wrote,
+        ])}
+      />
     </main>
   );
 }

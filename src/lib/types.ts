@@ -58,3 +58,14 @@ export type VisitDay = {
   matched: number;
   wrote: number;
 };
+
+/** The 1-on-1 chats that began on one day, by voice or by text. */
+export type MatchDay = {
+  day: string;
+  mode: "voice" | "text";
+  chats: number;
+  typical_seconds: number;
+  longest_seconds: number;
+  messages: number;
+  both_wrote: number;
+};
