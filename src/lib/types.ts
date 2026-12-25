@@ -47,3 +47,14 @@ export type Report = {
   reporters: number;
   past_bans: number;
 };
+
+/** The visits that began on one day, and how many of them got each step further. */
+export type VisitDay = {
+  day: string;
+  from_meta: boolean;
+  visits: number;
+  entered: number;
+  joined: number;
+  matched: number;
+  wrote: number;
+};

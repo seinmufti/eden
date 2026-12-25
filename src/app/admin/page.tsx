@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ReportCard } from "@/components/ReportCard";
 import { callAs } from "@/lib/db";
-import type { Report } from "@/lib/types";
+import type { Report, VisitDay } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
 
 export default function AdminPage() {
@@ -17,9 +17,10 @@ export default function AdminPage() {
 async function Reports() {
   const { id, status } = await requireVisitor();
   if (!status.is_admin) notFound();
-  const [reports, feedback] = await Promise.all([
+  const [reports, feedback, visits] = await Promise.all([
     callAs<Report[]>(id, "open_reports"),
     callAs<{ id: number; author_name: string; body: string }[]>(id, "recent_feedback"),
+    callAs<VisitDay[]>(id, "recent_visits"),
   ]);
 
   return (
@@ -49,6 +50,37 @@ async function Reports() {
           </li>
         ))}
       </ul>
+      <h2 className="mt-12 text-3xl font-semibold">Visitors</h2>
+      {visits.length === 0 ? (
+        <p className="mt-6 text-muted">Nobody yet.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left whitespace-nowrap tabular-nums">
+            <thead className="text-sm text-muted">
+              <tr>
+                {["Day", "From", "Visited", "Entered", "Joined a group", "Got matched", "Wrote"].map((title) => (
+                  <th key={title} scope="col" className="py-2 pr-4 font-semibold">
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-curb">
+              {visits.map((row) => (
+                <tr key={`${row.day} ${row.from_meta}`}>
+                  {[row.day, row.from_meta ? "Instagram/Facebook" : "Elsewhere", row.visits, row.entered, row.joined, row.matched, row.wrote].map(
+                    (value, index) => (
+                      <td key={index} className="py-2 pr-4">
+                        {value}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { after, connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Face, Wordmark } from "@/components/Faces";
 import { BlockedPeople } from "@/components/BlockedPeople";
+import { CountVisit } from "@/components/CountVisit";
 import { Entrance } from "@/components/Entrance";
 import { Feedback } from "@/components/Feedback";
 import { FriendsList } from "@/components/FriendsList";
@@ -76,6 +77,7 @@ async function HomeContent() {
   if (!visitor || !status) {
     return (
       <Front>
+        <CountVisit />
         <Entrance email={emailIsSetUp()} />
       </Front>
     );

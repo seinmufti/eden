@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "db:migrate": "node --env-file=.env.local db/migrate.mjs"
+    "db:migrate": "node --env-file=.env.local db/migrate.mjs",
+    "visits": "node --env-file=.env.local db/visits.mjs"
   },
   "dependencies": {
     "@livekit/krisp-noise-filter": "^0.4.6",

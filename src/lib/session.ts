@@ -3,6 +3,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { BASE_PATH } from "./base-path";
 import { callAs } from "./db";
+import { visitEntered } from "./visit";
 
 const COOKIE = "stroll_session";
 const YEAR = 60 * 60 * 24 * 365;
@@ -33,6 +34,7 @@ export async function startSession(id: string) {
     path: BASE_PATH || "/",
     maxAge: YEAR,
   });
+  await visitEntered(id);
 }
 
 export async function endSession() {
