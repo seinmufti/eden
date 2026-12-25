@@ -52,15 +52,33 @@ it("never pairs blocked people, in either direction", async () => {
   }
 });
 
-it("doesn't hand back the person you just left", async () => {
+it("doesn't hand back the person you just left, until a little later", async () => {
   const [a, b] = [await newGuest(), await newGuest()];
   await find(a);
   const room = await find(b);
   await call(a, "leave_room", room);
   expect(await find(a)).toBeNull();
   expect(await find(b)).toBeNull();
-  await pool.query("update rooms set ended_at = now() - interval '3 minutes' where id = $1", [room]);
+  await pool.query("update rooms set ended_at = now() - interval '31 seconds' where id = $1", [room]);
   expect(await find(b)).toBeTruthy();
+});
+
+it("lets two people go from text to voice together", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  await find(a);
+  await call(a, "leave_room", await find(b));
+  expect(await find(a, "voice")).toBeNull();
+  expect(await find(b, "voice")).toBeTruthy();
+});
+
+it("prefers someone new over someone you met before", async () => {
+  const [a, b, stranger] = [await newGuest(), await newGuest(), await newGuest()];
+  await find(a);
+  const room = await find(b);
+  await call(a, "leave_room", room);
+  await pool.query("update rooms set ended_at = now() - interval '1 minute' where id = $1", [room]);
+  await pool.query("insert into match_queue (user_id, mode, joined_at) values ($1, 'text', now() - interval '1 minute'), ($2, 'text', now())", [a, stranger]);
+  expect(await membersOf((await find(b))!)).toContain(stranger);
 });
 
 it("ends a match that landed just as someone stopped looking", async () => {

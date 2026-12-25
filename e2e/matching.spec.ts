@@ -29,7 +29,7 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
 
   // Stop goes home and ends the search; the button always starts a new one.
-  // People who just met aren't paired again for two minutes, so pretend they passed.
+  // People who just met aren't paired again straight away, so pretend they passed.
   await sql("update rooms set ended_at = ended_at - interval '5 minutes' where kind = 'match'");
   await ash.getByRole("link", { name: "Stop", exact: true }).click();
   await ash.getByRole("link", { name: "Meet someone by text" }).click();

@@ -6,6 +6,7 @@ import { BASE_PATH } from "@/lib/base-path";
 import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
 import { captureOptions, micSettings } from "@/lib/mic";
+import { every } from "@/lib/ticker";
 import type { MatchMode } from "@/lib/types";
 import { Face } from "./Faces";
 import { RoomView, type Accounts } from "./RoomView";
@@ -90,12 +91,12 @@ export function Meet({
     let stopped = false;
     const check = () => void look(() => stopped);
     const now = setTimeout(check);
-    const timer = setInterval(check, POLL_MS);
+    const stopTicking = every(POLL_MS, check); // Many wait in another tab.
     const stopListening = callOnClose("stop_matching");
     return () => {
       stopped = true;
       clearTimeout(now);
-      clearInterval(timer);
+      stopTicking();
       stopListening();
     };
   }, [waiting]);
