@@ -46,7 +46,7 @@ test("two people talk in a room and see each other come and go", async ({ guest,
 test("the list shows names and places taken, and a full room says so", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   const room = ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Language Swap/ });
-  await expect(room).toHaveText("Language Swap");
+  await expect(room).toHaveText("Language Swap0/10 people");
   await sql(`with people as (
       insert into profiles (id, nickname, age_confirmed_at, created_at)
       select gen_random_uuid(), 'Filler', now(), now() - interval '1 hour' from generate_series(1, 9) returning id)

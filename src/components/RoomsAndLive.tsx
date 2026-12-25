@@ -55,7 +55,7 @@ function MeetButton({ mode }: { mode: MatchMode }) {
   );
 }
 
-/** Everything on the home screen that shows who is where, which updates together. Nothing says when nobody is. */
+/** Everything on the home screen that shows who is where, which updates together. Only the rooms show numbers. */
 export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: boolean }) {
   const live = useLiveNow();
   const busy = live?.rooms.filter((room) => room.people > 0) ?? [];
@@ -79,15 +79,13 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
                   className="flex h-full min-h-20 flex-col justify-between gap-3 rounded-2xl p-4 text-white sm:min-h-36 sm:p-5 transition-[translate,filter] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
                 >
                   <span className="text-lg leading-tight font-extrabold sm:text-xl">{room.name}</span>
-                  {people > 0 && (
-                    <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
-                      <Places people={people} limit={room.limit} className="h-3 flex-1" />
-                      <span>
-                        {people}/{room.limit}
-                        <span className="sr-only"> people</span>
-                      </span>
+                  <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
+                    <Places people={people} limit={room.limit} className="h-3 flex-1" />
+                    <span>
+                      {people}/{room.limit}
+                      <span className="sr-only"> people</span>
                     </span>
-                  )}
+                  </span>
                 </Link>
               </li>
             );
@@ -108,9 +106,6 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
                   <span className="flex items-center gap-2 text-sm font-semibold">
                     <span aria-hidden="true" style={{ background: roomColor(room.name) }} className="size-2.5 rounded-[2px]" />
                     <span className="min-w-0 flex-1 truncate">{room.name}</span>
-                    <span className="font-normal text-muted tabular-nums">
-                      {room.people}/{room.limit}
-                    </span>
                   </span>
                   <span className="flex flex-wrap gap-1" aria-hidden="true">
                     {room.names.slice(0, FACES_SHOWN).map((name, index) => (
