@@ -13,9 +13,10 @@ export type Message = {
 
 export type RoomSummary = { id: string; name: string; people: number; limit: number };
 
-export type Friend = Person & { online: boolean; room: { id: string; name: string } | null };
+export type Friend = Person & { guest: boolean; online: boolean; room: { id: string; name: string } | null };
 
-export type Friends = { friends: Friend[]; requests: Person[]; sent: string[] };
+/** `guest` is whether we are one ourselves. */
+export type Friends = { guest: boolean; friends: Friend[]; requests: Person[]; sent: string[] };
 
 export type MatchMode = "voice" | "text";
 

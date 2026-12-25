@@ -18,11 +18,11 @@ test("strangers match, chat, press Next and never get the same person straight b
   await ash.getByRole("button", { name: "Next", exact: true }).click();
   await expect(birch.getByText("This conversation has ended.")).toBeVisible();
   await birch.getByRole("button", { name: "Next", exact: true }).click();
-  for (const page of [ash, birch]) await expect(page.getByText("Looking for someone…")).toBeVisible();
+  for (const page of [ash, birch]) await expect(page.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
 
   await lookForText(cedar);
   await expect(cedar.getByRole("heading", { name: "Ash" })).toBeVisible();
-  await expect(birch.getByText("Looking for someone…")).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
 
   await expect(ash.getByRole("heading", { name: "Cedar" })).toBeVisible();
   await cedar.close();
@@ -38,7 +38,7 @@ test("strangers match, chat, press Next and never get the same person straight b
   await ash.getByRole("link", { name: "Stop", exact: true }).click();
   await expect(birch.getByText("This conversation has ended.")).toBeVisible();
   await birch.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(birch.getByText("Looking for someone…")).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
   await birch.getByRole("link", { name: "Stop looking" }).click();
   await expect(ash.getByRole("region", { name: "Rooms" })).toBeVisible();
   await expect.poll(async () => (await sql("select 1 from match_queue")).length).toBe(0);

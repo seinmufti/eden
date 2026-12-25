@@ -335,7 +335,7 @@ export function VoicePanel({
                   }`}
                 />
                 <span className="truncate font-medium">{speaker.id === me ? "You" : speaker.nickname}</span>
-                <span className="shrink-0 text-xs text-muted">
+                <span className={`shrink-0 text-xs text-muted ${speaker.muted || speaker.speaking || hidden.has(speaker.id) ? "" : "opacity-0"}`}>
                   {hidden.has(speaker.id) ? "blocked" : speaker.muted ? "listening" : speaker.speaking ? "speaking" : "mic on"}
                 </span>
               </button>

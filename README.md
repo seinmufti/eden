@@ -14,7 +14,7 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 - The rules live in database functions (`db/migrations`), which check who is asking every time.
 - A session is a random cookie whose hash is in the `sessions` table. A new password ends all of someone's sessions. A guest who clears cookies becomes a new person.
 - Open rooms ask for news every two seconds.
-- Registering and resetting a password use a code sent by email (`src/lib/email.ts`). Logging in uses a username or email and a password (`src/lib/password.ts`). Only people with an account can have friends.
+- Registering and resetting a password use a code sent by email (`src/lib/email.ts`). Logging in uses a username or email and a password (`src/lib/password.ts`). Guests can have friends too. They keep them when they register or log in, and lose them when they log out.
 - `public/mic-gate.js` runs on the audio thread and sends the microphone only while it is loud enough.
 
 ## Hosting

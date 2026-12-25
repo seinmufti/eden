@@ -11,7 +11,7 @@ import { Front } from "@/components/Front";
 import { LogOut } from "@/components/LogOut";
 import { RoomsAndLive } from "@/components/RoomsAndLive";
 import { callAs } from "@/lib/db";
-import { emailIsSetUp } from "@/lib/email";
+import { accountsFor, emailIsSetUp } from "@/lib/email";
 import { missingEnv } from "@/lib/env";
 import { voiceIsSetUp } from "@/lib/livekit";
 import type { Person, RoomSummary } from "@/lib/types";
@@ -83,6 +83,7 @@ async function HomeContent() {
     );
   }
 
+  const accounts = accountsFor(status);
   const [rooms, blocked] = await Promise.all([
     callAs<RoomSummary[]>(visitor.id, "list_rooms"),
     callAs<Person[]>(visitor.id, "my_blocks"),
@@ -102,18 +103,12 @@ async function HomeContent() {
             </Link>
           )}
           <Feedback />
-          <LogOut guest={!status.email} />
+          <LogOut accounts={accounts} />
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-7 px-4 py-5 sm:gap-8 sm:px-8 sm:py-[min(2.25rem,4svh)]">
         <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
-        {status.email && <FriendsList />}
-        {!status.email && emailIsSetUp() && (
-          <Link href="/register" className="flex items-center justify-between gap-4 rounded-2xl bg-paper p-4 font-semibold hover:bg-curb sm:px-6 sm:py-5">
-            You&apos;re a guest. Create an account
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
+        {accounts !== "off" && <FriendsList guest={accounts === "guest"} />}
         {blocked.length > 0 && <BlockedPeople people={blocked} />}
       </main>
     </>

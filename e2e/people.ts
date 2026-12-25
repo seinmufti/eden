@@ -49,7 +49,7 @@ export async function lookForText(page: Page) {
 
 export async function pair(a: Page, b: Page) {
   await lookForText(a);
-  await expect(a.getByText("Looking for someone…")).toBeVisible();
+  await expect(a.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
   await lookForText(b);
   for (const page of [a, b]) await expect(page.getByText("You're both here. Say hello.")).toBeVisible();
 }

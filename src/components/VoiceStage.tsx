@@ -62,13 +62,14 @@ export function VoiceStage({
               >
                 <Face
                   name={person.nickname}
-                  className={`size-12 sm:aspect-square sm:h-[56%] sm:w-auto short:sm:size-11 ${away ? "opacity-40" : ""}`}
+                  className={`size-12 sm:aspect-square sm:h-[38%] sm:max-h-28 sm:w-auto short:sm:size-11 ${away ? "opacity-40" : ""}`}
                 />
                 <span className="flex max-w-full flex-col items-center leading-tight">
                   <span className="max-w-full truncate text-sm font-semibold lg:text-base short:sm:text-sm">
                     {person.id === me ? "You" : person.nickname}
                   </span>{" "}
-                  {now && <span className="shrink-0 text-[0.7rem] text-white/70 lg:text-sm short:sm:text-xs">{now}</span>}
+                  {/* "mic on" is only read aloud. It keeps its space, so nothing moves when someone speaks. */}
+                  {now && <span className={`shrink-0 text-[0.7rem] text-white/70 lg:text-sm short:sm:text-xs ${now === "mic on" ? "opacity-0" : ""}`}>{now}</span>}
                 </span>
               </button>
             </li>

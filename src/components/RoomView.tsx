@@ -9,6 +9,7 @@ import { Face, roomColor } from "./Faces";
 import { ChatPanel } from "./ChatPanel";
 import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
+import { SaveFriends } from "./SaveFriends";
 import { VoicePanel } from "./VoicePanel";
 
 /** Whether we have an account, or "off" when this Stroll doesn't offer them. */
@@ -74,7 +75,6 @@ export function RoomView({
 
   function friendship(id: string) {
     if (accounts === "off") return null;
-    if (accounts === "guest") return "guest";
     if (friends?.friends.some((friend) => friend.id === id)) return "friends";
     if (friends?.requests.some((request) => request.id === id)) return "asked";
     return friends?.sent.includes(id) ? "sent" : "none";
@@ -107,7 +107,7 @@ export function RoomView({
         </div>
         {partner && (
           <button onClick={() => setPerson(partner)} className="h-10 rounded-lg border border-line px-4 text-sm font-semibold hover:bg-curb">
-            {accounts === "member" ? "Add, block or report" : "Block or report"}
+            {accounts !== "off" ? "Add, block or report" : "Block or report"}
           </button>
         )}
         {actions}
@@ -120,6 +120,9 @@ export function RoomView({
           />
         </div>
       )}
+
+      {/* Never in the middle of a call. The home page asks too. */}
+      {friends?.guest && friends.friends.length > 0 && (!voice || ended) && <SaveFriends friends={friends.friends} />}
 
       {problem ? (
         <p role="alert" className="p-6 text-lg text-alert">

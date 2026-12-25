@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { call } from "@/lib/call";
 import { explain } from "@/lib/errors";
@@ -29,8 +28,8 @@ export function PersonDialog({
   person: Person;
   roomId: string;
   blocked: boolean;
-  /** "guest" when we have no account ourselves, null when adding friends isn't possible at all. */
-  friendship: "none" | "sent" | "asked" | "friends" | "guest" | null;
+  /** Null when adding friends isn't possible at all. */
+  friendship: "none" | "sent" | "asked" | "friends" | null;
   /** Sends or accepts a friend request. Returns what went wrong, or null. */
   onFriend: () => Promise<string | null>;
   onBlockedChange: (blocked: boolean) => void;
@@ -40,7 +39,6 @@ export function PersonDialog({
   const [step, setStep] = useState<"menu" | "report" | "sent">("menu");
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
-  const [needsAccount, setNeedsAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,19 +113,6 @@ export function PersonDialog({
             )}
             {friendship === "sent" && <p role="status">Friend request sent.</p>}
             {friendship === "friends" && <p role="status">You&apos;re friends.</p>}
-            {friendship === "guest" && !blocked && !needsAccount && (
-              <button className={strong} onClick={() => setNeedsAccount(true)}>
-                Add friend
-              </button>
-            )}
-            {needsAccount && (
-              <p role="status">
-                You need to be registered for that.{" "}
-                <Link href="/register" className="font-semibold underline">
-                  Register
-                </Link>
-              </p>
-            )}
             <button className={blocked ? strong : quiet} disabled={busy} onClick={toggleBlock}>
               {blocked ? "Unblock" : "Block"}
             </button>

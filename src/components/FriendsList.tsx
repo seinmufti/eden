@@ -6,12 +6,19 @@ import { useFriends } from "@/lib/useFriends";
 import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
 
-/** The friends section of the home page, for people with an account. Hidden while there is nothing to list. */
-export function FriendsList() {
+/** The friends section of the home page, hidden while there is nothing to list. Guests are asked to register below it. */
+export function FriendsList({ guest }: { guest: boolean }) {
   const { friends, problem, act } = useFriends();
   const [removing, setRemoving] = useState<string | null>(null);
 
-  if (!problem && !friends?.friends.length && !friends?.requests.length) return null;
+  const count = friends?.friends.length ?? 0;
+  const register = guest && (
+    <Link href="/register" className="flex items-center justify-between gap-4 rounded-2xl bg-paper p-4 font-semibold hover:bg-curb sm:px-6 sm:py-5">
+      {count === 0 ? "You're a guest. Create an account" : `Create an account to keep your ${count === 1 ? "friend" : `${count} friends`}`}
+      <span aria-hidden="true">→</span>
+    </Link>
+  );
+  if (!problem && !count && !friends?.requests.length) return register || null;
 
   return (
     <section aria-label="Friends" className="flex flex-col gap-3">
@@ -25,7 +32,10 @@ export function FriendsList() {
           <li key={friend.id} className="flex items-center gap-3 py-1.5">
             <Face name={friend.nickname} className={`size-9 ${friend.online ? "" : "opacity-40"}`} />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{friend.nickname}</p>
+              <p className="flex items-center gap-2 font-semibold">
+                <span className="truncate">{friend.nickname}</span>
+                {friend.guest && <span className="shrink-0 rounded-md bg-curb px-1.5 text-xs text-muted">Guest</span>}
+              </p>
               <p className="truncate text-sm text-muted">
                 {friend.room ? (
                   <>
@@ -61,6 +71,7 @@ export function FriendsList() {
           {problem}
         </p>
       )}
+      {register}
     </section>
   );
 }

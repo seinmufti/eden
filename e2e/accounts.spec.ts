@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { sql, test } from "./people";
+import { pair, say, sql, test } from "./people";
 
 // A room of its own, because the other files' tests run at the same time.
 test.beforeAll(() =>
@@ -96,14 +96,29 @@ test("guests register for a username, then become friends", async ({ guest, brow
   for (const page of [ash, birch, cedar]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
   const here = (page: Page) => page.getByRole("region", { name: "People here" });
 
-  await here(cedar).getByRole("button", { name: names[0] }).click();
-  await cedar.getByRole("button", { name: "Add friend" }).click();
-  await expect(cedar.getByText("You need to be registered for that.")).toBeVisible();
-  await expect(cedar.getByRole("link", { name: "Register" })).toBeVisible();
+  // A guest can be a friend too, until they log out.
   await here(ash).getByRole("button", { name: "Cedar" }).click();
   await ash.getByRole("button", { name: "Add friend" }).click();
-  await expect(ash.getByText("They're here as a guest.")).toBeVisible();
+  await expect(ash.getByText("Friend request sent.")).toBeVisible();
   await ash.getByRole("button", { name: "Cancel" }).click();
+  await cedar.getByRole("button", { name: "Accept" }).click();
+  await cedar.goto("/");
+  await expect(cedar.getByRole("region", { name: "Friends" }).getByText(names[0])).toBeVisible();
+  await expect(cedar.getByRole("link", { name: "Create an account to keep your friend" })).toBeVisible();
+  await cedar.screenshot({ path: "test-results/guest-friends.png", fullPage: true });
+  await ash.goto("/");
+  await expect(ash.getByRole("region", { name: "Friends" }).getByText("Guest", { exact: true })).toBeVisible();
+  await ash.screenshot({ path: "test-results/guest-tag.png", fullPage: true });
+  await cedar.getByRole("button", { name: "Log out" }).click();
+  await expect(cedar.getByText("You'll lose your friend.")).toBeVisible();
+  await expect(cedar.getByRole("link", { name: "Create account" })).toBeVisible();
+  await cedar.screenshot({ path: "test-results/guest-log-out.png" });
+  await cedar.getByRole("button", { name: "Leave" }).click();
+  await expect(cedar.getByRole("button", { name: "Start strolling" })).toBeVisible();
+  await ash.reload();
+  await expect(ash.getByText("Log out")).toBeVisible();
+  await expect(ash.getByRole("region", { name: "Friends" })).toHaveCount(0);
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
 
   await here(ash).getByRole("button", { name: names[1] }).click();
   await ash.getByRole("button", { name: "Add friend" }).click();
@@ -146,4 +161,33 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await birch.goto("/"); // The new password logged the first browser out.
   await expect(birch.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await elsewhere.close();
+});
+
+test("a guest who makes a friend in a match can register without leaving it", async ({ guest }) => {
+  const [dill, elm] = [await guest("Dill"), await guest("Elm")];
+  await pair(dill, elm);
+  await dill.getByRole("button", { name: "Add, block or report" }).click();
+  await dill.getByRole("button", { name: "Add friend" }).click();
+  await dill.getByRole("button", { name: "Cancel" }).click();
+  await elm.getByRole("button", { name: "Accept" }).click();
+  await expect(elm.getByText("You and Dill are friends.")).toBeVisible();
+  await expect(dill.getByText("You and Elm are friends.")).toBeVisible({ timeout: 15_000 });
+  await elm.setViewportSize({ width: 375, height: 700 });
+  await elm.screenshot({ path: "test-results/save-friends.png" });
+  await elm.getByRole("button", { name: "Not now" }).click();
+  await expect(elm.getByText("You and Dill are friends.")).toHaveCount(0);
+
+  const opened = dill.waitForEvent("popup");
+  await dill.getByRole("link", { name: "Create account" }).click();
+  const register = await opened;
+  await enterCode(register, unique("dill"));
+  const name = newName("dill");
+  await register.getByLabel("Username").fill(name);
+  await register.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await register.getByRole("button", { name: "Create account" }).click();
+  await expect(register.getByRole("region", { name: "Friends" }).getByText("Elm")).toBeVisible();
+  await dill.bringToFront();
+  await expect(dill.getByText("You and Elm are friends.")).toHaveCount(0, { timeout: 15_000 });
+  await say(dill, "Still here");
+  await expect(elm.getByText("Still here")).toBeVisible();
 });

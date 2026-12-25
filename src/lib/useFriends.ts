@@ -7,13 +7,13 @@ import type { Friends } from "./types";
 
 const REFRESH_MS = 10_000;
 
-/** Friends and requests, kept up to date. `friends` is null for guests. */
+/** Friends and requests, kept up to date. `friends` is null until they have loaded. */
 export function useFriends(enabled = true) {
   const [friends, setFriends] = useState<Friends | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const { data, error } = await call<Friends | null>("my_friends");
+    const { data, error } = await call<Friends>("my_friends");
     if (!error) setFriends(data);
   }, []);
 

@@ -25,7 +25,7 @@ async function pairOfMembers() {
   for (const id of [pair.a, pair.b]) await addAccount(id);
   return pair;
 }
-type Friends = { friends: { id: string; online: boolean; room: { name: string } | null }[]; requests: { id: string }[]; sent: string[] };
+type Friends = { guest: boolean; friends: { id: string; guest: boolean; online: boolean; room: { name: string } | null }[]; requests: { id: string }[]; sent: string[] };
 const friendsOf = (id: string) => call<Friends>(id, "my_friends");
 
 describe("email codes", () => {
@@ -236,14 +236,9 @@ describe("friends", () => {
     expect((await friendsOf(a)).friends.map((f) => f.id)).toEqual([b]);
   });
 
-  it("is only for registered people who share a room", async () => {
-    const guests = await matchedPair();
-    await expect(call(guests.a, "add_friend", guests.b, guests.room)).rejects.toThrow("need_account");
-    expect(await friendsOf(guests.a)).toBeNull();
+  it("is only for people who share a room", async () => {
     const { a, room } = await pairOfMembers();
     await expect(call(a, "add_friend", await member(), room)).rejects.toThrow("not_found");
-    await pool.query("insert into room_members (room_id, user_id) values ($1, $2)", [room, guests.b]);
-    await expect(call(a, "add_friend", guests.b, room)).rejects.toThrow("they_are_guest");
   });
 
   it("ends with a block, and a blocked person's request goes nowhere", async () => {
@@ -254,5 +249,90 @@ describe("friends", () => {
     expect((await friendsOf(a)).friends).toEqual([]);
     await call(a, "add_friend", b, room);
     expect((await friendsOf(b)).requests).toEqual([]);
+  });
+});
+
+describe("guests with friends", () => {
+  const start = async (user: string, old: string | null = null) => {
+    const hash = randomUUID();
+    await call(null, "start_session", user, hash, old);
+    return hash;
+  };
+  /** A guest with a session, and someone with an account who is their friend. */
+  async function guestWithFriend() {
+    const { a: guest, b: friend, room } = await matchedPair();
+    await addAccount(friend);
+    const session = await start(guest);
+    await call(guest, "add_friend", friend, room);
+    await call(friend, "accept_friend", guest);
+    return { guest, friend, room, session };
+  }
+  const idsOf = async (id: string) => (await friendsOf(id)).friends.map((f) => f.id);
+
+  it("can ask and be asked, and are marked as guests", async () => {
+    const { guest, friend } = await guestWithFriend();
+    expect(await friendsOf(guest)).toMatchObject({ guest: true, friends: [{ id: friend, guest: false }] });
+    expect(await friendsOf(friend)).toMatchObject({ guest: false, friends: [{ id: guest, guest: true }] });
+  });
+
+  it("can have only 10 requests waiting, and people with an account 30", async () => {
+    const guest = await newGuest();
+    const { rows } = await pool.query("insert into rooms (kind, match_mode) values ('match', 'text') returning id");
+    const room = rows[0].id as string;
+    const others = await Promise.all(Array.from({ length: 31 }, () => newGuest()));
+    await pool.query("insert into room_members (room_id, user_id) select $1, unnest($2::uuid[])", [room, [guest, ...others]]);
+    for (const other of others.slice(0, 10)) await call(guest, "add_friend", other, room);
+    await expect(call(guest, "add_friend", others[10], room)).rejects.toThrow("many_requests");
+    await addAccount(guest);
+    for (const other of others.slice(10, 30)) await call(guest, "add_friend", other, room);
+    await expect(call(guest, "add_friend", others[30], room)).rejects.toThrow("many_requests");
+  });
+
+  it("keep them when they register", async () => {
+    const { guest, friend, session } = await guestWithFriend();
+    const email = newEmail();
+    await send(email);
+    expect(await finish(email, "right", guest, newName())).toMatchObject({ result: "ok", user: guest });
+    await start(guest, session);
+    await call(null, "clean_up");
+    expect(await friendsOf(friend)).toMatchObject({ friends: [{ id: guest, guest: false }] });
+  });
+
+  it("take them along to an account they already had", async () => {
+    const { guest, friend, room, session } = await guestWithFriend();
+    const [account, asked, blocked] = [await member(), await newGuest(), await newGuest()];
+    await start(asked);
+    await start(blocked);
+    await pool.query("insert into room_members (room_id, user_id) select $1, unnest($2::uuid[])", [room, [account, asked, blocked]]);
+    await call(account, "add_friend", friend, room); // Not answered yet, but the guest's friendship was.
+    await call(guest, "add_friend", account, room); // Nobody befriends themselves.
+    await call(asked, "add_friend", guest, room);
+    await call(blocked, "add_friend", guest, room);
+    await call(account, "block_person", blocked);
+    await start(account, session);
+    expect(await friendsOf(account)).toMatchObject({ friends: [{ id: friend }], requests: [{ id: asked }], sent: [] });
+    expect(await idsOf(friend)).toEqual([account]);
+    expect((await friendsOf(blocked)).sent).toEqual([]);
+  });
+
+  it("don't mix with the friends of the account that was open before", async () => {
+    const { guest, friend } = await guestWithFriend();
+    const [open, other] = [await start(friend), await member()];
+    await start(other, open);
+    expect(await idsOf(other)).toEqual([]);
+    expect(await idsOf(friend)).toEqual([guest]);
+  });
+
+  it("lose them when they log out or stay away too long, but accounts don't", async () => {
+    const first = await guestWithFriend();
+    await call(null, "end_session", await start(first.friend));
+    await call(null, "clean_up");
+    expect(await idsOf(first.friend)).toEqual([first.guest]);
+    await call(null, "end_session", first.session);
+    expect(await idsOf(first.friend)).toEqual([]);
+    const second = await guestWithFriend();
+    await pool.query("update sessions set last_used = now() - interval '91 days' where token_hash = $1", [second.session]);
+    await call(null, "clean_up");
+    expect(await idsOf(second.friend)).toEqual([]);
   });
 });
