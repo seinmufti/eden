@@ -130,7 +130,7 @@ test("blocking hides someone in a room and can be undone", async ({ guest }) => 
   await say(birch, "still here");
   const elsewhere = await guest("Cedar");
   const live = elsewhere.getByRole("complementary", { name: "Live now" });
-  await expect(live.getByRole("link", { name: /Night Owls/ })).toContainText("Ash, Birch");
+  await expect(live.getByRole("link", { name: /Night Owls/ })).toContainText(/Ash, Birch|Birch, Ash/);
   await elsewhere.screenshot({ path: "test-results/live.png" });
   await elsewhere.setViewportSize({ width: 375, height: 740 });
   await live.scrollIntoViewIfNeeded();

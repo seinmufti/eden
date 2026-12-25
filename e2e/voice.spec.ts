@@ -7,6 +7,10 @@ test.skip(!process.env.LIVEKIT_URL, "LiveKit is not set up");
 
 const voice = (page: Page) => page.getByRole("region", { name: "Voice" });
 
+/** Krisp removes the beeps, as they aren't speech. This lets them through, to test everything else. */
+const keepBeeps = (page: Page, more = {}) =>
+  page.evaluate((mic) => localStorage.setItem("stroll_mic", JSON.stringify(mic)), { noiseSuppression: false, ...more });
+
 /** The loudest sound arriving from other people over a few seconds. */
 const loudness = (page: Page) =>
   page.evaluate(async () => {
@@ -32,6 +36,7 @@ const loudness = (page: Page) =>
 
 test("a topic room: listen first, then speak, mute, block and leave", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await keepBeeps(page);
   for (const page of [ash, birch]) {
     await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Now Playing/ }).click();
     await page.getByRole("button", { name: "Join voice" }).click();
@@ -61,7 +66,7 @@ test("a topic room: listen first, then speak, mute, block and leave", async ({ g
 
 test("mic settings: a threshold nothing passes, and changes during a call", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  await birch.evaluate(() => localStorage.setItem("stroll_mic", JSON.stringify({ auto: false, threshold: 0 })));
+  await keepBeeps(birch, { auto: false, threshold: 0 });
   for (const page of [ash, birch]) {
     await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
     await page.getByRole("button", { name: "Join voice" }).click();
@@ -80,10 +85,13 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
   await birch.screenshot({ path: "test-results/mic-settings.png" });
   await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
 
+  const beeps = await loudness(ash);
+
+  await birch.getByLabel("Noise suppression").check();
+  await expect.poll(() => loudness(ash), { timeout: 25_000 }).toBeLessThan(beeps / 10); // Krisp at work.
   await birch.getByLabel("Noise suppression").uncheck();
   await birch.getByRole("button", { name: "Done" }).click();
-  await birch.waitForTimeout(1500);
-  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+  await expect.poll(() => loudness(ash), { timeout: 25_000 }).toBeGreaterThan(beeps / 2);
 
   await birch.getByRole("button", { name: "Mute", exact: true }).click();
   await birch.getByRole("button", { name: "Mic settings" }).click();
@@ -95,6 +103,7 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
 
 test("a voice match connects by itself and hangs up on Next", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await keepBeeps(page);
   for (const page of [ash, birch]) await page.getByRole("link", { name: "Meet someone by voice" }).click();
   for (const page of [ash, birch]) {
     await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();

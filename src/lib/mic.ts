@@ -1,10 +1,10 @@
-import type { AudioProcessorOptions, Track, TrackProcessor } from "livekit-client";
+import type { AudioProcessorOptions, Room, Track, TrackProcessor } from "livekit-client";
 import { BASE_PATH } from "./base-path";
 
 export type MicSettings = {
   /** Empty for the browser's own choice. */
   deviceId: string;
-  /** Finds the threshold by itself. */
+  /** Sends everything. When off, only what is louder than `threshold`. */
   auto: boolean;
   /** In decibels: quieter than this isn't sent. Used when `auto` is off. */
   threshold: number;
@@ -13,7 +13,7 @@ export type MicSettings = {
   autoGainControl: boolean;
 };
 
-export type MicLevel = { level: number; threshold: number; open: boolean };
+export type MicLevel = { level: number; open: boolean };
 
 const KEY = "stroll_mic";
 export const QUIETEST = -80;
@@ -59,17 +59,41 @@ export function onMicChange(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** What to ask the browser for. */
-export const captureOptions = ({ deviceId, noiseSuppression, echoCancellation, autoGainControl }: MicSettings) => ({
+let krisp: Promise<typeof import("@livekit/krisp-noise-filter") | null> | undefined;
+let krispBroke = false;
+
+/** Krisp, the noise removal that comes with LiveKit Cloud. Null where it can't run. */
+export async function loadKrisp() {
+  krisp ??= import("@livekit/krisp-noise-filter")
+    .then((loaded) => (loaded.isKrispNoiseFilterSupported() ? loaded : null))
+    .catch((cause) => {
+      console.error("Krisp didn't load:", cause);
+      krisp = undefined; // Try again next time.
+      return null;
+    });
+  return krispBroke ? null : krisp;
+}
+
+/** What to ask the browser for. Its own noise removal is off when Krisp does the job, as two in a row blur the voice. */
+export const captureOptions = (settings: MicSettings, withKrisp = false) => ({
   // Not "exact": if that microphone is gone, another one is better than none.
-  deviceId: deviceId ? { ideal: deviceId } : undefined,
-  noiseSuppression,
-  echoCancellation,
-  autoGainControl,
+  deviceId: settings.deviceId ? { ideal: settings.deviceId } : undefined,
+  noiseSuppression: settings.noiseSuppression && !withKrisp,
+  voiceIsolation: settings.noiseSuppression && !withKrisp,
+  echoCancellation: settings.echoCancellation,
+  autoGainControl: settings.autoGainControl,
+  channelCount: 1,
+  sampleRate: { ideal: 48_000 },
 });
 
-/** Adds the gate to a microphone track. It follows the settings by itself. */
-export async function openGate(context: AudioContext, track: MediaStreamTrack, onLevel?: (level: MicLevel) => void) {
+/** The same, once it is known whether Krisp can run here. */
+export const callOptions = async () => captureOptions(micSettings(), Boolean(await loadKrisp()));
+
+/**
+ * Adds the gate to a microphone track. It follows the settings by itself. In a `call` it
+ * lets everything through unless someone chose a threshold, and can even out the volume.
+ */
+export async function openGate(context: AudioContext, track: MediaStreamTrack, onLevel?: (level: MicLevel) => void, call?: { even: boolean }) {
   await context.audioWorklet.addModule(`${BASE_PATH}/mic-gate.js`);
   const source = context.createMediaStreamSource(new MediaStream([track]));
   const gate = new AudioWorkletNode(context, "mic-gate", {
@@ -81,7 +105,7 @@ export async function openGate(context: AudioContext, track: MediaStreamTrack, o
   source.connect(gate).connect(destination);
   const update = () => {
     const { auto, threshold } = micSettings();
-    gate.port.postMessage({ auto, threshold });
+    gate.port.postMessage({ threshold: !auto ? threshold : call ? -1000 : DEFAULT_MIC.threshold, even: call?.even ?? false });
   };
   update();
   const stopListening = onMicChange(update);
@@ -98,15 +122,67 @@ export async function openGate(context: AudioContext, track: MediaStreamTrack, o
   };
 }
 
-/** The gate in the form LiveKit wants. */
-export class GateProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
-  name = "mic-gate";
+/** Cleans the microphone for a call: Krisp, then the gate if someone chose a threshold. */
+export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
+  name = "stroll-mic";
   processedTrack?: MediaStreamTrack;
+  private room?: Room;
+  private krisp?: ReturnType<typeof import("@livekit/krisp-noise-filter").KrispNoiseFilter>;
   private gate?: Awaited<ReturnType<typeof openGate>>;
 
-  async init({ audioContext, track }: AudioProcessorOptions) {
-    this.gate = await openGate(audioContext, track);
-    this.processedTrack = this.gate.track;
+  /** `onBroken` is called when Krisp fails, so the browser's own noise removal can take over. */
+  constructor(private onBroken: () => void) {}
+
+  async init(options: AudioProcessorOptions) {
+    const { auto, noiseSuppression, autoGainControl } = micSettings();
+    let { track } = options;
+    const loaded = noiseSuppression ? await loadKrisp() : null;
+    if (loaded) {
+      try {
+        this.krisp = loaded.KrispNoiseFilter({ quality: "high" });
+        await this.krisp.init(options);
+        track = this.krisp.processedTrack ?? track;
+      } catch (cause) {
+        console.error("Krisp failed:", cause);
+        await this.krisp?.destroy().catch(() => {});
+        this.krisp = undefined;
+        this.giveUp();
+      }
+    }
+    // The browser holds its own automatic volume back while its noise removal is off.
+    const even = Boolean(this.krisp) && autoGainControl;
+    if (!auto || even) {
+      this.gate = await openGate(options.audioContext, track, undefined, { even });
+      track = this.gate.track;
+    }
+    this.processedTrack = track;
+    if (this.room) void this.turnOn(this.room);
+  }
+
+  async onPublish(room: Room) {
+    this.room = room;
+    await this.turnOn(room);
+  }
+
+  /** Krisp only works once the track is in a room, and says so in its own time. */
+  private async turnOn(room: Room) {
+    const mine = this.krisp;
+    if (!mine) return;
+    try {
+      await mine.onPublish(room);
+      await mine.setEnabled(true);
+      if (this.krisp === mine && !mine.isEnabled()) throw new Error("It stayed off");
+    } catch (cause) {
+      if (this.krisp !== mine) return; // Replaced or stopped meanwhile.
+      console.error("Krisp didn't turn on:", cause);
+      this.giveUp();
+    }
+  }
+
+  private giveUp() {
+    if (krispBroke) return;
+    krispBroke = true;
+    this.onBroken();
   }
 
   async restart(options: AudioProcessorOptions) {
@@ -117,6 +193,8 @@ export class GateProcessor implements TrackProcessor<Track.Kind.Audio, AudioProc
   async destroy() {
     this.gate?.close();
     this.gate = undefined;
+    await this.krisp?.destroy();
+    this.krisp = undefined;
     this.processedTrack = undefined;
   }
 }

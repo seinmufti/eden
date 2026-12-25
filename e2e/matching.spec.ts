@@ -12,15 +12,14 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
   await say(ash, "hi stranger");
   await expect(birch.getByText("hi stranger")).toBeVisible();
+  await expect(cedar.getByText("2 chatting")).toBeVisible();
+  await cedar.screenshot({ path: "test-results/meet.png" });
 
   await ash.getByRole("button", { name: "Next", exact: true }).click();
   await expect(birch.getByText("This conversation has ended.")).toBeVisible();
   await birch.getByRole("button", { name: "Next", exact: true }).click();
   for (const page of [ash, birch]) await expect(page.getByText("Looking for someone…")).toBeVisible();
 
-  await cedar.goto("/");
-  await expect(cedar.getByText("2 searching")).toBeVisible();
-  await cedar.screenshot({ path: "test-results/meet.png" });
   await lookForText(cedar);
   await expect(cedar.getByRole("heading", { name: "Ash" })).toBeVisible();
   await expect(birch.getByText("Looking for someone…")).toBeVisible();

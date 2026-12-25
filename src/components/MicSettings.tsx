@@ -124,10 +124,9 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
                 className={`h-full rounded-full ${meter?.open ? "bg-go" : "bg-line"}`}
                 style={{ width: `${percent(meter?.level ?? QUIETEST)}%` }}
               />
-              <div
-                className="absolute inset-y-0 w-1 bg-ink"
-                style={{ left: `calc(${percent(settings.auto ? (meter?.threshold ?? -58) : settings.threshold)}% - 2px)` }}
-              />
+              {!settings.auto && (
+                <div className="absolute inset-y-0 w-1 bg-ink" style={{ left: `calc(${percent(settings.threshold)}% - 2px)` }} />
+              )}
             </div>
             {!settings.auto && (
               <input
@@ -142,7 +141,7 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
               />
             )}
             <p role="status" className="text-sm text-muted">
-              {meter?.open ? "Others would hear this." : "Say something. Sound past the line gets sent."}
+              {meter?.open ? "Others would hear this." : settings.auto ? "Say something." : "Say something. Sound past the line gets sent."}
             </p>
           </div>
         </div>

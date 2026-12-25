@@ -31,19 +31,18 @@ function gate(settings: object) {
 }
 
 it("sends only what is louder than a chosen threshold, and holds between words", () => {
-  const play = gate({ auto: false, threshold: -40 });
+  const play = gate({ threshold: -40 });
   expect(play(-50, 1)).toBe(0);
   expect(play(-25, 0.5)).toBeGreaterThan(0.95);
   expect(play(-60, 0.2)).toBeGreaterThan(0.9);
   expect(play(-60, 1)).toBe(0);
 });
 
-it("learns a noisy room by itself and still lets speech through", () => {
-  const play = gate({ auto: true });
-  expect(play(-48, 8)).toBe(0); // A fan.
-  for (let i = 0; i < 10; i++) {
-    expect(play(-22, 1.5)).toBeGreaterThan(0.95);
-    play(-48, 0.3);
-  }
-  expect(play(-48, 3)).toBe(0);
+it("brings quiet and loud voices to the same volume, without clipping", () => {
+  const quiet = gate({ threshold: -1000, even: true });
+  const loud = gate({ threshold: -1000, even: true });
+  const volume = (play: typeof quiet, decibels: number) => decibels + 20 * Math.log10(play(decibels, 6));
+  expect(volume(quiet, -36)).toBeCloseTo(-20, 0);
+  expect(volume(loud, -12)).toBeCloseTo(-20, 0);
+  expect(quiet(-4, 0.2) * 10 ** (-4 / 20) * Math.SQRT2).toBeLessThan(0.99); // A sudden shout.
 });

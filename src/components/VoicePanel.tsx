@@ -3,7 +3,7 @@
 import type { LocalAudioTrack, Room } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
-import { captureOptions, GateProcessor, micSettings, onMicChange } from "@/lib/mic";
+import { callOptions, loadKrisp, MicProcessor, micSettings, onMicChange } from "@/lib/mic";
 import type { Person } from "@/lib/types";
 import { Face } from "./Faces";
 import { GearIcon, HangUpIcon, MicIcon } from "./icons";
@@ -20,7 +20,12 @@ const micProblem = (error: unknown) =>
 const ownTrack = (room: Room | null) =>
   [...(room?.localParticipant.audioTrackPublications.values() ?? [])][0]?.audioTrack as LocalAudioTrack | undefined;
 
-const captureKey = () => JSON.stringify(captureOptions(micSettings()));
+/** Changes when the microphone has to be recorded or cleaned another way. */
+const captureKey = () => {
+  const { threshold, ...rest } = micSettings();
+  void threshold; // The gate follows this one by itself.
+  return JSON.stringify(rest);
+};
 
 /**
  * Voice for one room. A topic room shows its `people` large and starts as
@@ -83,19 +88,21 @@ export function VoicePanel({
     try {
       const live = room.current;
       if (!live) return;
-      await live.localParticipant.setMicrophoneEnabled(on, captureOptions(micSettings()));
+      await live.localParticipant.setMicrophoneEnabled(on, on ? await callOptions() : undefined);
       const track = ownTrack(live);
       if (on && track && !track.getProcessor()) {
-        // Without the gate you are still heard, just with more background noise.
-        await track.setProcessor(new GateProcessor()).catch((cause) => console.error("Mic gate failed:", cause));
+        const recover = async () => track.restartTrack(await callOptions());
+        // Without the clean-up you are still heard, just with more background noise.
+        await track
+          .setProcessor(new MicProcessor(() => setTimeout(() => recover().catch((cause) => setError(micProblem(cause))))))
+          .catch((cause) => console.error("Mic clean-up failed:", cause));
       }
     } catch (cause) {
       setError(micProblem(cause));
     }
   }, []);
 
-  // The gate follows its own settings. Another microphone or other clean-up
-  // needs a new recording, one change at a time.
+  // Another microphone or other clean-up needs a new recording, one change at a time.
   useEffect(() => {
     let used = captureKey();
     let last: Promise<unknown> = Promise.resolve();
@@ -105,7 +112,7 @@ export function VoicePanel({
       used = wanted;
       last = last
         .then(async () => {
-          if (wanted === used) await ownTrack(room.current)?.restartTrack(captureOptions(micSettings()));
+          if (wanted === used) await ownTrack(room.current)?.restartTrack(await callOptions());
         })
         .catch((cause) => setError(micProblem(cause)));
     });
@@ -119,7 +126,7 @@ export function VoicePanel({
       setState("connecting");
       let next: Room | null = null;
       try {
-        const [{ Room, RoomEvent, Track, setLogLevel }, response] = await Promise.all([
+        const [{ AudioPresets, Room, RoomEvent, Track, setLogLevel }, response] = await Promise.all([
           import("livekit-client"),
           fetch(`${BASE_PATH}/api/voice-token`, {
             method: "POST",
@@ -137,7 +144,9 @@ export function VoicePanel({
         }
 
         setLogLevel("warn");
-        const live = new Room();
+        void loadKrisp(); // Ready by the time the microphone goes on.
+        // Studio-like: full-range sound, sent all the time so the start of a word is never clipped.
+        const live = new Room({ publishDefaults: { audioPreset: AudioPresets.musicHighQuality, dtx: false, red: true } });
         next = live;
         const refresh = () => {
           if (stale()) return;

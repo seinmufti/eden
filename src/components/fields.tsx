@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PASSWORD_MAX, PASSWORD_MIN, PASSWORD_RULE } from "@/lib/username";
+import { EyeIcon } from "./icons";
 
 export const field = "h-11 w-full rounded-lg border border-line bg-pavement px-4 text-base";
 
@@ -37,15 +38,16 @@ export function PasswordField({
           spellCheck={false}
           autoFocus={autoFocus}
           required
-          className={`${field} pr-18`}
+          className={`${field} pr-13`}
         />
         <button
           type="button"
           aria-label={shown ? "Hide password" : "Show password"}
+          title={shown ? "Hide password" : "Show password"}
           onClick={() => setShown(!shown)}
-          className="absolute inset-y-1 right-1 rounded-md px-3 text-sm font-semibold hover:bg-curb"
+          className="absolute inset-y-1 right-1 flex w-10 items-center justify-center rounded-md hover:bg-curb"
         >
-          {shown ? "Hide" : "Show"}
+          <EyeIcon off={shown} className="size-5" />
         </button>
       </div>
       {fresh && (

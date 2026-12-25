@@ -89,7 +89,7 @@ export function EmailForm({ title, nickname = "" }: { title: string; nickname?: 
       {step === "code" && (
         <label className="flex flex-col gap-2">
           <span className="font-medium">Code</span>
-          <span className="text-sm break-words text-muted">Sent to {email}. Check your spam folder too.</span>
+          <span className="text-sm break-words text-muted">Sent to {email}.</span>
           <input
             value={code}
             onChange={(event) => setCode(event.target.value)}

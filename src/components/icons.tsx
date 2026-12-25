@@ -43,3 +43,11 @@ export const SpeakerIcon = ({ className }: Props) => (
     <path d="M15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13" />
   </svg>
 );
+
+export const EyeIcon = ({ className, off = false }: Props & { off?: boolean }) => (
+  <svg {...line} className={className}>
+    <path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="M3 3l18 18" />}
+  </svg>
+);

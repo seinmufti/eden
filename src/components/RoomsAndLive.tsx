@@ -35,7 +35,7 @@ function useLiveNow() {
 function MeetButton({ mode, live }: { mode: MatchMode; live: LiveNow | null }) {
   const voice = mode === "voice";
   const Icon = voice ? MicIcon : FeedbackIcon;
-  const { searching = 0, chatting = 0 } = live?.matches[mode] ?? {};
+  const chatting = live?.matches[mode].chatting ?? 0;
   return (
     <Link
       href={`/meet?by=${mode}`}
@@ -47,7 +47,7 @@ function MeetButton({ mode, live }: { mode: MatchMode; live: LiveNow | null }) {
         </span>
         <span className="flex items-center gap-2 text-sm font-semibold text-white/75 tabular-nums sm:text-base">
           <Icon className={`size-5 shrink-0 ${voice ? "text-mint" : "text-pink"}`} />
-          {live ? `${searching} searching${chatting > 0 ? `, ${chatting} chatting` : ""}` : <>&nbsp;</>}
+          {live ? `${chatting} ${voice ? "in calls" : "chatting"}` : <>&nbsp;</>}
         </span>
       </span>
       <Face
