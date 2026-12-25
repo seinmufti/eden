@@ -56,7 +56,7 @@ test("a topic room: listen first, then speak, mute, block and leave", async ({ g
   expect(await loudness(ash)).toBe(0);
 
   await birch.getByRole("button", { name: "Leave voice" }).click();
-  await expect(voice(ash).getByRole("button", { name: /Birch/ })).toHaveCount(0);
+  await expect(voice(ash).getByText("listening", { exact: true })).toHaveCount(1); // Only Ash is left in voice.
 });
 
 test("mic settings: a threshold nothing passes, and changes during a call", async ({ guest }) => {
@@ -95,11 +95,7 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
 
 test("a voice match connects by itself and hangs up on Next", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  for (const page of [ash, birch]) {
-    await page.goto("/meet");
-    await page.getByText("Voice", { exact: true }).click();
-    await page.getByRole("button", { name: "Find someone" }).click();
-  }
+  for (const page of [ash, birch]) await page.getByRole("link", { name: "Meet someone by voice" }).click();
   for (const page of [ash, birch]) {
     await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
     await expect.poll(() => loudness(page)).toBeGreaterThan(0.01);
@@ -108,4 +104,21 @@ test("a voice match connects by itself and hangs up on Next", async ({ guest }) 
   await expect(birch.getByText("This conversation has ended.")).toBeVisible();
   await expect(voice(birch)).toHaveCount(0);
   await expect.poll(() => birch.locator("audio").count()).toBe(0);
+});
+
+test("without a microphone, voice offers text instead", async ({ guest }) => {
+  const ash = await guest("Ash");
+  await ash.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+  });
+  await ash.getByRole("link", { name: "Meet someone by voice" }).click();
+  await expect(ash.getByText(/Voice needs your microphone/)).toBeVisible();
+  await expect(ash.getByRole("link", { name: "Use text instead" })).toHaveAttribute("href", /by=text$/);
+  // Coming back asks again.
+  await ash.getByRole("link", { name: "Back" }).click();
+  await ash.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
+  await ash.getByRole("link", { name: "Meet someone by voice" }).click();
+  await expect(ash.getByRole("heading", { name: "Allow your microphone…" })).toBeVisible();
 });

@@ -6,21 +6,18 @@ import {
 } from "@/lib/mic";
 
 const SWITCHES = [
-  ["noiseSuppression", "Noise suppression", "Removes fans, typing and other background noise."],
-  ["echoCancellation", "Echo cancellation", "Stops others hearing themselves through your speakers."],
-  ["autoGainControl", "Automatic volume", "Keeps your voice at an even loudness."],
+  ["noiseSuppression", "Noise suppression"],
+  ["echoCancellation", "Echo cancellation"],
+  ["autoGainControl", "Automatic volume"],
 ] as const;
 
 const percent = (decibels: number) =>
   Math.min(100, Math.max(0, ((decibels - QUIETEST) / (LOUDEST - QUIETEST)) * 100));
 
-function Switch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4">
-      <span>
-        <span className="block font-medium">{label}</span>
-        <span className="block text-xs text-muted">{hint}</span>
-      </span>
+      <span className="font-medium">{label}</span>
       <input
         type="checkbox"
         role="switch"
@@ -118,7 +115,6 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-4">
           <Switch
             label="Automatic sensitivity"
-            hint="Works out what is your voice and what is background noise."
             on={settings.auto}
             onChange={(auto) => changeMic({ auto })}
           />
@@ -151,8 +147,8 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {SWITCHES.map(([name, label, hint]) => (
-          <Switch key={name} label={label} hint={hint} on={settings[name]} onChange={(on) => changeMic({ [name]: on })} />
+        {SWITCHES.map(([name, label]) => (
+          <Switch key={name} label={label} on={settings[name]} onChange={(on) => changeMic({ [name]: on })} />
         ))}
         <button onClick={onClose} className="h-11 rounded-lg bg-night px-5 font-bold text-white hover:bg-night-soft">
           Done

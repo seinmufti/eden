@@ -1,95 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
 import { captureOptions, micSettings } from "@/lib/mic";
-import type { MatchCounts, MatchMode } from "@/lib/types";
+import type { MatchMode } from "@/lib/types";
 import { Face } from "./Faces";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
-const COUNT_MS = 5000;
-const MAX_INTERESTS = 5;
 
 const strong = "h-10 rounded-lg bg-night px-5 text-sm font-bold text-white hover:bg-night-soft disabled:opacity-60";
 const quiet = "h-10 rounded-lg border border-line px-5 text-sm font-semibold hover:bg-curb disabled:opacity-60";
 
-type Stage = { at: "start" } | { at: "waiting" } | { at: "matched"; room: string };
+type Stage = { at: "asking" } | { at: "refused" } | { at: "waiting" } | { at: "matched"; room: string };
 
 const STRANGERS = ["wren", "poppy", "atlas", "juno", "sage", "echo", "fable", "onyx", "clover", "rio"];
 
-/** How many others are searching or chatting, or null until known. */
-function useCounts(enabled: boolean) {
-  const [counts, setCounts] = useState<MatchCounts | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let stopped = false;
-    const check = async () => {
-      if (document.hidden) return;
-      const { data } = await call<MatchCounts>("match_counts");
-      if (!stopped && data) setCounts(data);
-    };
-    void check();
-    const timer = setInterval(check, COUNT_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [enabled]);
-  return counts;
-}
-
-function Count({ counts, mode }: { counts: MatchCounts | null; mode: MatchMode }) {
-  if (!counts) return <>&nbsp;</>;
-  const { searching, chatting } = counts[mode];
-  return (
-    <>
-      {searching} searching{chatting > 0 && `, ${chatting} chatting`}
-    </>
-  );
-}
-
 /** You, and someone who keeps changing until a real person turns up. */
-function Searching({ nickname }: { nickname: string }) {
+function Searching({ nickname, still }: { nickname: string; still: boolean }) {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (still || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => setTurn((current) => current + 1), 1400);
     return () => clearInterval(timer);
-  }, []);
+  }, [still]);
   return (
-    <div className="flex items-center">
+    <div className="flex items-center self-center">
       <Face name={nickname} className="size-[min(6rem,22svh)]" />
       <Face key={turn} name={STRANGERS[turn % STRANGERS.length]} left className="mt-[min(2.5rem,9svh)] -ml-3 size-[min(6rem,22svh)] animate-pop" />
     </div>
   );
 }
 
+/** Starts looking as soon as it opens. Voice asks for the microphone first. */
 export function Meet({
   me,
   nickname,
-  voice,
+  mode,
   accounts,
 }: {
   me: string;
   nickname: string;
-  voice: boolean;
+  mode: MatchMode;
   accounts: Accounts;
 }) {
-  const [stage, setStage] = useState<Stage>({ at: "start" });
-  const [mode, setMode] = useState<MatchMode>(voice ? "voice" : "text");
-  const [interests, setInterests] = useState("");
+  const first: Stage = { at: mode === "voice" ? "asking" : "waiting" };
+  const [stage, setStage] = useState(first);
+  const searched = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const look = useEffectEvent(async (stopped: () => boolean) => {
-    const { data, error } = await call<string | null>("find_match", {
-      mode,
-      interests: interests.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, MAX_INTERESTS),
-    });
+    searched.current = true;
+    const { data, error } = await call<string | null>("find_match", { mode });
     if (stopped()) return;
     if (error === "not_active") location.assign(BASE_PATH || "/");
     else if (data) {
@@ -98,72 +64,61 @@ export function Meet({
     } else setError(error ? "Having trouble reaching Stroll. Still trying." : null);
   });
 
-  const counts = useCounts(stage.at === "start");
+  const asking = stage.at === "asking";
+  useEffect(() => {
+    if (!asking) return;
+    let stopped = false;
+    // Ask now, so nobody is matched while the browser is still asking.
+    const ask = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: captureOptions(micSettings()) });
+        for (const track of stream.getTracks()) track.stop();
+        if (!stopped) setStage({ at: "waiting" });
+      } catch {
+        if (!stopped) setStage({ at: "refused" });
+      }
+    };
+    void ask();
+    return () => {
+      stopped = true;
+    };
+  }, [asking]);
+
   const waiting = stage.at === "waiting";
   useEffect(() => {
     if (!waiting) return;
     let stopped = false;
     const check = () => void look(() => stopped);
-    check();
+    const now = setTimeout(check);
     const timer = setInterval(check, POLL_MS);
     const stopListening = callOnClose("stop_matching");
     return () => {
       stopped = true;
+      clearTimeout(now);
       clearInterval(timer);
       stopListening();
     };
   }, [waiting]);
 
-  // Going to another page inside Stroll also has to stop the search or the match.
+  // Going to another page inside Stroll also has to stop the search or the match,
+  // and start over if this page is shown again.
   const abandon = useEffectEvent(() => {
-    if (stage.at === "waiting") void call("stop_matching");
-    if (stage.at === "matched") void call("leave_room", { room: stage.room });
+    if (searched.current) void call("stop_matching");
+    searched.current = false;
+    setStage(first);
   });
   useEffect(() => () => abandon(), []);
 
-  async function start() {
-    setError(null);
-    if (mode === "voice") {
-      setBusy(true);
-      try {
-        // Ask now, so nobody is matched while the browser is still asking.
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: captureOptions(micSettings()) });
-        for (const track of stream.getTracks()) track.stop();
-      } catch {
-        setError("Voice needs your microphone. Allow it in the address bar, or choose text instead.");
-        return;
-      } finally {
-        setBusy(false);
-      }
-    }
-    setStage({ at: "waiting" });
-  }
-
-  async function finish(room: string, then: Stage) {
+  async function next(room: string) {
     setBusy(true);
     const { error } = await call("leave_room", { room });
     setBusy(false);
     if (error) return setError(explain(error));
     setError(null);
-    setStage(then);
-  }
-
-  async function cancel() {
-    setStage({ at: "start" });
-    await call("stop_matching");
+    setStage({ at: "waiting" });
   }
 
   if (stage.at === "matched") {
-    const next = (
-      <button className={strong} disabled={busy} onClick={() => finish(stage.room, { at: "waiting" })}>
-        Next
-      </button>
-    );
-    const stop = (
-      <button className={quiet} disabled={busy} onClick={() => finish(stage.room, { at: "start" })}>
-        Stop
-      </button>
-    );
     return (
       <>
         <RoomView
@@ -175,8 +130,12 @@ export function Meet({
           accounts={accounts}
           actions={
             <div className="flex gap-2">
-              {stop}
-              {next}
+              <Link href="/" className={`${quiet} flex items-center`}>
+                Stop
+              </Link>
+              <button className={strong} disabled={busy} onClick={() => next(stage.room)}>
+                Next
+              </button>
             </div>
           }
           whenEnded={<p className="text-muted">Press Next to meet someone else.</p>}
@@ -191,87 +150,41 @@ export function Meet({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-[min(1.5rem,4svh)] px-6 py-[min(4rem,6svh)]">
-      {waiting ? (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-[min(1.75rem,4svh)] px-4 py-[min(4rem,6svh)]">
+      <Searching nickname={nickname} still={stage.at === "refused"} />
+      {stage.at === "refused" ? (
         <>
-          <Searching nickname={nickname} />
-          <div role="status" className="flex flex-col gap-3">
-            <h1 className="text-3xl font-bold">Looking for someone…</h1>
-            <p className="text-muted">
-              {mode === "voice" ? "Your mic turns on when you're matched." : "This page changes as soon as someone turns up."}
-            </p>
-          </div>
-          {error && (
-            <p role="alert" className="text-alert">
-              {error}
-            </p>
-          )}
-          <button className={`${quiet} self-start`} onClick={cancel}>
-            Stop looking
-          </button>
-        </>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void start();
-          }}
-          className="flex flex-col gap-5"
-        >
-          <h1 className="text-3xl font-bold">Meet someone</h1>
-          {!voice && (
-            <p className="text-muted">
-              <Count counts={counts} mode="text" />
-            </p>
-          )}
-          {voice && (<fieldset className="grid grid-cols-2 gap-3">
-            <legend className="mb-2 font-medium">How do you want to talk?</legend>
-            {(["voice", "text"] as const).map((option) => (
-              <label
-                key={option}
-                className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 border-line px-4 py-2 has-checked:border-night has-checked:bg-paper"
-              >
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={mode === option}
-                  onChange={() => setMode(option)}
-                  className="size-5 shrink-0 accent-night"
-                />
-                <span>
-                  <span className="block font-semibold">{option === "voice" ? "Voice" : "Text"}</span>
-                  <span className="block text-sm text-muted tabular-nums">
-                    <Count counts={counts} mode={option} />
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>)}
-          <label className="flex flex-col gap-2">
-            <span className="font-medium">Interests (optional)</span>
-            <span className="text-muted">Up to five, separated by commas. People who share one are matched first.</span>
-            <input
-              value={interests}
-              onChange={(event) => setInterests(event.target.value)}
-              maxLength={140}
-              placeholder="music, football"
-              className="h-11 rounded-lg border border-line bg-paper px-4 placeholder:text-muted"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-alert">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-3">
-            <button className={`${strong} flex-1`} disabled={busy}>
-              {busy ? "Allow your microphone…" : "Find someone"}
+          <p role="alert" className="text-center text-xl font-bold">
+            Voice needs your microphone. Allow it in the address bar, then try again.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button className={strong} onClick={() => setStage({ at: "asking" })}>
+              Try again
             </button>
+            <Link href="/meet?by=text" className={`${quiet} flex items-center`}>
+              Use text instead
+            </Link>
             <Link href="/" className={`${quiet} flex items-center`}>
               Back
             </Link>
           </div>
-        </form>
+        </>
+      ) : (
+        <>
+          <div role="status">
+            <h1 className="text-center text-3xl font-bold sm:text-4xl">
+              {asking ? "Allow your microphone…" : "Looking for someone…"}
+            </h1>
+          </div>
+          {error && (
+            <p role="alert" className="text-center text-alert">
+              {error}
+            </p>
+          )}
+          <Link href="/" className={`${quiet} flex items-center self-center`}>
+            Stop looking
+          </Link>
+        </>
       )}
     </main>
   );

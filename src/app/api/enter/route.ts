@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   const id = (await readSession()) ?? randomUUID();
   const result = await callAs<string>(null, "enter_stroll", id, nickname, hashAddress(request));
   if (result === "banned") return fail("You're banned from Stroll right now.", 403);
+  if (result === "taken") return fail("That name belongs to someone with an account. Try another.", 409);
   if (result === "busy") return fail("A lot of people are arriving at once. Try again in a minute.", 429);
   await startSession(id);
   return Response.json({ nickname });

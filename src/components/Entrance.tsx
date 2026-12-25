@@ -24,7 +24,6 @@ export function Entrance({ email }: { email: boolean }) {
           </button>
         ))}
       </div>
-      {way === "email" && <p className="text-sm text-muted">Keep your nickname and friends on any device.</p>}
       {way === "guest" ? <EntryForm /> : <EmailForm />}
     </div>
   );

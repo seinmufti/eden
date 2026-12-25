@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { Face, Wordmark } from "@/components/Faces";
 import { BlockedPeople } from "@/components/BlockedPeople";
 import { Entrance } from "@/components/Entrance";
+import { Feedback } from "@/components/Feedback";
 import { FriendsList } from "@/components/FriendsList";
 import { Front } from "@/components/Front";
 import { LogOut } from "@/components/LogOut";
@@ -11,6 +12,7 @@ import { RoomsAndLive } from "@/components/RoomsAndLive";
 import { callAs } from "@/lib/db";
 import { emailIsSetUp } from "@/lib/email";
 import { missingEnv } from "@/lib/env";
+import { voiceIsSetUp } from "@/lib/livekit";
 import type { Person, RoomSummary } from "@/lib/types";
 import { getVisitor } from "@/lib/visitor";
 
@@ -86,40 +88,33 @@ async function HomeContent() {
   after(() => callAs(null, "clean_up_if_due"));
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-6 sm:px-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-2 text-lg font-bold sm:gap-2.5">
+    <>
+      <header className="border-b border-curb bg-paper">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-4 py-3 text-lg font-bold sm:gap-3 sm:px-8">
           <Wordmark className="mr-auto shrink-0 text-xl sm:text-2xl" />
           <Face name={status.nickname} className="size-8" />
-          <span className="min-w-0 truncate">Hi, {status.nickname}.</span>
+          <span className="min-w-0 truncate max-[25rem]:hidden">Hi, {status.nickname}.</span>
           {status.is_admin && (
             <Link href="/admin" className="shrink-0 text-base underline">
               Review reports
             </Link>
           )}
+          <Feedback />
           <LogOut guest={!status.email} />
         </div>
-        <Link
-          href="/meet"
-          className="group flex min-h-24 items-stretch overflow-hidden rounded-xl bg-night text-2xl leading-none font-extrabold text-white sm:min-h-28 sm:text-3xl"
-        >
-          <span className="flex flex-1 items-center px-5 transition-colors group-hover:bg-night-soft sm:px-8">Meet someone</span>
-          <span aria-hidden="true" className="flex items-center pr-5 transition-colors group-hover:bg-night-soft sm:pr-10">
-            <Face name="mint174" className="mb-5 size-16 transition-[translate] duration-500 group-hover:translate-x-3 sm:size-20" />
-            <Face name="pink228" left className="mt-5 -ml-3 size-16 transition-[translate] duration-500 group-hover:-translate-x-3 sm:size-20" />
-          </span>
-        </Link>
-      </div>
-      <RoomsAndLive rooms={rooms} />
-      {status.email && <FriendsList />}
-      {status.email && <p className="text-sm break-words text-muted">Logged in as {status.email}</p>}
-      {!status.email && emailIsSetUp() && (
-        <Link href="/register" className="flex items-center justify-between gap-4 rounded-xl bg-paper p-4 font-semibold hover:bg-curb">
-          You&apos;re a guest. Register to keep your nickname
-          <span aria-hidden="true">→</span>
-        </Link>
-      )}
-      {blocked.length > 0 && <BlockedPeople people={blocked} />}
-    </main>
+      </header>
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-7 px-4 py-5 sm:gap-8 sm:px-8 sm:py-[min(2.25rem,4svh)]">
+        <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
+        {status.email && <FriendsList />}
+        {status.email && <p className="text-sm break-words text-muted">Logged in as {status.email}</p>}
+        {!status.email && emailIsSetUp() && (
+          <Link href="/register" className="flex items-center justify-between gap-4 rounded-2xl bg-paper p-4 font-semibold hover:bg-curb sm:px-6 sm:py-5">
+            You&apos;re a guest. Register to get a username
+            <span aria-hidden="true">→</span>
+          </Link>
+        )}
+        {blocked.length > 0 && <BlockedPeople people={blocked} />}
+      </main>
+    </>
   );
 }

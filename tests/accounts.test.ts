@@ -8,30 +8,35 @@ afterAll(() => pool.end());
 
 const newEmail = () => `${randomUUID()}@example.com`;
 const send = (email: string, hash = "right", ip: string | null = null) => call<string>(null, "start_email_code", email, hash, ip);
-const finish = (email: string, hash = "right", current: string | null = null, nickname: string | null = null) =>
-  call<{ result: string; user?: string }>(null, "finish_email", email, hash, current, randomUUID(), nickname, null);
+const finish = (email: string, hash = "right", current: string | null = null, username: string | null = null) =>
+  call<{ result: string; user?: string; guest?: boolean }>(null, "finish_email", email, hash, current, randomUUID(), username, null);
+
+const newName = () => `u_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const addAccount = (id: string, username = newName()) =>
+  pool.query("insert into accounts (user_id, email, username) values ($1, $2, $3)", [id, newEmail(), username]);
 
 async function member(nickname = "Fern") {
   const id = await newGuest(nickname);
-  await pool.query("insert into accounts (user_id, email) values ($1, $2)", [id, newEmail()]);
+  await addAccount(id);
   return id;
 }
 async function pairOfMembers() {
   const pair = await matchedPair();
-  for (const id of [pair.a, pair.b]) await pool.query("insert into accounts (user_id, email) values ($1, $2)", [id, newEmail()]);
+  for (const id of [pair.a, pair.b]) await addAccount(id);
   return pair;
 }
 type Friends = { friends: { id: string; online: boolean; room: { name: string } | null }[]; requests: { id: string }[]; sent: string[] };
 const friendsOf = (id: string) => call<Friends>(id, "my_friends");
 
 describe("email codes", () => {
-  it("asks a new person for a nickname, then logs them in to the same account later", async () => {
+  it("asks a new person for a username, then logs them in to the same account later", async () => {
     const email = newEmail();
     expect(await send(email)).toBe("ok");
-    expect(await finish(email)).toEqual({ result: "new" });
-    const { result, user } = await finish(email, "right", null, "Fern");
+    expect(await finish(email)).toEqual({ result: "new", guest: false });
+    const name = newName();
+    const { result, user } = await finish(email, "right", null, name);
     expect(result).toBe("ok");
-    expect(await call(user!, "my_status")).toMatchObject({ nickname: "Fern", email });
+    expect(await call(user!, "my_status")).toMatchObject({ nickname: name, email });
     expect(await finish(email)).toEqual({ result: "wrong" }); // Codes work once.
     await pool.query("delete from email_sends");
     await send(email);
@@ -42,9 +47,27 @@ describe("email codes", () => {
     const guest = await newGuest("Ash");
     const [first, second] = [newEmail(), newEmail()];
     await send(first);
-    expect(await finish(first, "right", guest)).toEqual({ result: "ok", user: guest });
+    expect(await finish(first, "right", guest)).toEqual({ result: "new", guest: true });
+    const name = newName();
+    expect(await finish(first, "right", guest, name)).toEqual({ result: "ok", user: guest });
+    expect(await call(guest, "my_status")).toMatchObject({ nickname: name });
     await send(second);
-    expect(await finish(second, "right", guest)).toEqual({ result: "new" });
+    expect(await finish(second, "right", guest)).toEqual({ result: "new", guest: false });
+  });
+
+  it("gives a username to one account only, and keeps guests from using it", async () => {
+    const name = newName();
+    const emails = [newEmail(), newEmail()];
+    for (const email of emails) await send(email);
+    const results = await Promise.all(emails.map((email) => finish(email, "right", null, name)));
+    expect(results.map(({ result }) => result).sort()).toEqual(["ok", "taken"]);
+    const loser = emails[results.findIndex(({ result }) => result === "taken")];
+    expect((await finish(loser, "right", null, newName())).result).toBe("ok"); // The code still works.
+
+    expect(await call(null, "enter_stroll", randomUUID(), name.toUpperCase(), null)).toBe("taken");
+    const { user } = results.find(({ result }) => result === "ok")!;
+    expect(await call(null, "enter_stroll", user, "Someone else", null)).toBe("ok");
+    expect(await call(user!, "my_status")).toMatchObject({ nickname: name });
   });
 
   it("stops guessing after five tries and refuses expired codes", async () => {

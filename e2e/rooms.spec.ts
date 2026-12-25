@@ -11,7 +11,7 @@ test("two people talk in a room and see each other come and go", async ({ guest,
 
   const outside = await (await browser.newContext()).newPage();
   await outside.goto("/");
-  await expect(outside.getByText(/^\d+ people online now$/)).toBeVisible();
+  await expect(outside.getByText(/^\d+ people are online right now$/)).toBeVisible();
   await outside.screenshot({ path: "test-results/front.png" });
   await outside.setViewportSize({ width: 375, height: 667 });
   await outside.screenshot({ path: "test-results/front-phone.png" });
@@ -64,6 +64,44 @@ test("the list shows names and places taken, and a full room says so", async ({ 
   }
 });
 
+test("the login form works with only the keyboard", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/");
+  const nickname = page.getByLabel("Nickname");
+  const age = page.getByLabel("I'm 18 or older");
+  await nickname.click();
+  await page.keyboard.type("Keys");
+  await page.keyboard.press("Enter"); // The browser points at what's missing.
+  await expect(age).toBeFocused();
+  await nickname.focus();
+  await page.keyboard.press("Tab");
+  await expect(age).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Start strolling" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(age).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Hi, Keys.")).toBeVisible();
+  await context.close();
+});
+
+test("feedback is kept for the admin page", async ({ guest }) => {
+  const ash = await guest("Ash");
+  const text = `More rooms please ${Date.now()}`;
+  await ash.getByRole("button", { name: "Feedback" }).click();
+  await ash.getByRole("textbox", { name: "What would make Stroll better?" }).fill(text);
+  await ash.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(ash.getByText("Your feedback was sent.")).toBeVisible();
+  await ash.getByRole("button", { name: "Done" }).click();
+
+  const warden = await guest("Feedback Warden");
+  await sql("update profiles set is_admin = true where nickname = 'Feedback Warden'");
+  await warden.goto("/admin");
+  await expect(warden.getByText(text)).toBeVisible();
+});
+
 test("a guest is asked before leaving, then starts over", async ({ guest }) => {
   const ash = await guest("Ash");
   await ash.getByRole("button", { name: "Log out" }).click();
@@ -106,7 +144,6 @@ test("voice stays out of sight until it is set up", async ({ guest }) => {
   await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
   await expect(ash.getByText("Just you here")).toBeVisible();
   await expect(ash.getByRole("button", { name: "Join voice" })).toHaveCount(0);
-  await ash.goto("/meet");
-  await expect(ash.getByRole("button", { name: "Find someone" })).toBeVisible();
-  await expect(ash.getByText("Voice", { exact: true })).toHaveCount(0);
+  await ash.goto("/");
+  await expect(ash.getByRole("link", { name: "Meet someone by voice" })).toHaveCount(0);
 });

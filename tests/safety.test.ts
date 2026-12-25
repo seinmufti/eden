@@ -103,3 +103,19 @@ it("cleans up old chat but leaves recent chat alone", async () => {
   const { rows } = await pool.query("select body from messages where room_id = $1 and author_name = 'x'", [room]);
   expect(rows).toEqual([{ body: "29 days" }]);
 });
+
+describe("feedback", () => {
+  it("is kept for admins, with limits", async () => {
+    const [fern, admin] = [await newGuest("Fern"), await newGuest("Warden")];
+    await pool.query("update profiles set is_admin = true where id = $1", [admin]);
+    expect(await call(fern, "send_feedback", "  Add a dark mode ")).toBe("Fern");
+    expect(await call(admin, "recent_feedback")).toEqual(
+      expect.arrayContaining([expect.objectContaining({ author_name: "Fern", body: "Add a dark mode" })]),
+    );
+    await expect(call(fern, "recent_feedback")).rejects.toThrow("not_admin");
+    await expect(call(fern, "send_feedback", "   ")).rejects.toThrow("bad_message");
+    await expect(call(null, "send_feedback", "hi")).rejects.toThrow("not_active");
+    for (let i = 0; i < 2; i++) await call(fern, "send_feedback", "more");
+    await expect(call(fern, "send_feedback", "more")).rejects.toThrow("slow_down");
+  });
+});

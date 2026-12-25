@@ -18,7 +18,7 @@ test("strangers match, chat, press Next and never get the same person straight b
   await birch.getByRole("button", { name: "Next", exact: true }).click();
   for (const page of [ash, birch]) await expect(page.getByText("Looking for someone…")).toBeVisible();
 
-  await cedar.goto("/meet");
+  await cedar.goto("/");
   await expect(cedar.getByText("2 searching")).toBeVisible();
   await cedar.screenshot({ path: "test-results/meet.png" });
   await lookForText(cedar);
@@ -28,6 +28,21 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect(ash.getByRole("heading", { name: "Cedar" })).toBeVisible();
   await cedar.close();
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
+
+  // Stop goes home and ends the search; the button always starts a new one.
+  // People who just met aren't paired again for two minutes, so pretend they passed.
+  await sql("update rooms set ended_at = ended_at - interval '5 minutes' where kind = 'match'");
+  await ash.getByRole("link", { name: "Stop", exact: true }).click();
+  await ash.getByRole("link", { name: "Meet someone by text" }).click();
+  await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "Ash" })).toBeVisible();
+  await ash.getByRole("link", { name: "Stop", exact: true }).click();
+  await expect(birch.getByText("This conversation has ended.")).toBeVisible();
+  await birch.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(birch.getByText("Looking for someone…")).toBeVisible();
+  await birch.getByRole("link", { name: "Stop looking" }).click();
+  await expect(ash.getByRole("region", { name: "Rooms" })).toBeVisible();
+  await expect.poll(async () => (await sql("select 1 from match_queue")).length).toBe(0);
 });
 
 test("a report reaches an admin, whose ban takes effect at once", async ({ guest }) => {

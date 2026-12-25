@@ -21,16 +21,24 @@
   --color-go: #0c8f66;
   --color-alert: #b8203f;
 
-  --animate-pass: pass 16s linear infinite;
+  --animate-pass: pass 16s linear both;
+  --animate-bob: bob 0.9s ease-in-out infinite alternate;
   --animate-talk: talk 0.5s ease-in-out infinite alternate;
   --animate-pop: pop 0.25s ease-out;
   /* Across the whole box, from one side to the other. */
   @keyframes pass {
     from {
-      left: -25%;
+      left: 0;
+      translate: -110%;
     }
     to {
-      left: 110%;
+      left: 0;
+      translate: 100cqw;
+    }
+  }
+  @keyframes bob {
+    to {
+      translate: 0 -5%;
     }
   }
   @keyframes talk {

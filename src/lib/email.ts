@@ -22,15 +22,33 @@ export async function sendCode(to: string, code: string) {
     }
     return;
   }
+  await send({
+    from: process.env.EMAIL_FROM,
+    to,
+    subject: `${code} is your Stroll code`,
+    text: `Your Stroll code is ${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email.`,
+  });
+}
+
+/** Emails someone's feedback to FEEDBACK_EMAIL. Without a domain of our own,
+ * Resend's test address can still write to the owner of the Resend account. */
+export async function emailFeedback(name: string, text: string) {
+  const to = process.env.FEEDBACK_EMAIL;
+  if (local()) return console.log(`Feedback from ${name}: ${text}`);
+  if (!to || !process.env.RESEND_API_KEY) return;
+  await send({
+    from: process.env.EMAIL_FROM || "Stroll <onboarding@resend.dev>",
+    to,
+    subject: `Stroll feedback from ${name}`,
+    text,
+  });
+}
+
+async function send({ to, ...email }: { from?: string; to: string; subject: string; text: string }) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM,
-      to: [to],
-      subject: `${code} is your Stroll code`,
-      text: `Your Stroll code is ${code}\n\nIt works for 10 minutes. If you didn't ask for it, ignore this email.`,
-    }),
+    body: JSON.stringify({ ...email, to: [to] }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Resend answered ${response.status}: ${(await response.text()).slice(0, 300)}`);

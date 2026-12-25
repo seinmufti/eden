@@ -1,0 +1,20 @@
+/** The 18+ box. Enter ticks it, and once it's ticked, Enter sends the form as usual. */
+export function AgeCheck({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 self-start">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || checked) return;
+          event.preventDefault();
+          onChange(true);
+        }}
+        required
+        className="size-5 shrink-0 accent-night"
+      />
+      <span>I&apos;m 18 or older</span>
+    </label>
+  );
+}

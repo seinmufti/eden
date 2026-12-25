@@ -40,6 +40,7 @@ export function PersonDialog({
   const [step, setStep] = useState<"menu" | "report" | "sent">("menu");
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
+  const [needsAccount, setNeedsAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,19 +115,19 @@ export function PersonDialog({
             )}
             {friendship === "sent" && <p role="status">Friend request sent.</p>}
             {friendship === "friends" && <p role="status">You&apos;re friends.</p>}
-            {friendship === "guest" && (
-              <p>
-                <Link href="/register" className="underline">
+            {friendship === "guest" && !blocked && !needsAccount && (
+              <button className={strong} onClick={() => setNeedsAccount(true)}>
+                Add friend
+              </button>
+            )}
+            {needsAccount && (
+              <p role="status">
+                You need to be registered for that.{" "}
+                <Link href="/register" className="font-semibold underline">
                   Register
-                </Link>{" "}
-                to add friends.
+                </Link>
               </p>
             )}
-            <p className="text-muted">
-              {blocked
-                ? "You've blocked them. You don't see or hear them, and you won't be matched."
-                : "Blocking hides them from you and stops you being matched. They aren't told."}
-            </p>
             <button className={blocked ? strong : quiet} disabled={busy} onClick={toggleBlock}>
               {blocked ? "Unblock" : "Block"}
             </button>

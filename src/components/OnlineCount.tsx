@@ -5,7 +5,7 @@ import { BASE_PATH } from "@/lib/base-path";
 
 const REFRESH_MS = 10_000;
 
-/** "12 people online now", kept up to date. */
+/** "12 people are online right now", kept up to date. */
 export function OnlineCount({ initial }: { initial: number }) {
   const [online, setOnline] = useState(initial);
   useEffect(() => {
@@ -26,9 +26,9 @@ export function OnlineCount({ initial }: { initial: number }) {
     };
   }, []);
   return (
-    <p className="flex items-center gap-2 text-sm font-medium tabular-nums">
+    <p className="flex items-center gap-2 text-sm font-medium sm:text-base tabular-nums">
       <span aria-hidden="true" className={`size-2 rounded-full ${online ? "animate-pulse bg-[#3ddc97]" : "bg-line"}`} />
-      {online === 0 ? "Nobody online right now" : `${online} ${online === 1 ? "person" : "people"} online now`}
+      {online} {online === 1 ? "person is" : "people are"} online right now
     </p>
   );
 }

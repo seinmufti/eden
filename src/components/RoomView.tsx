@@ -57,6 +57,8 @@ export function RoomView({
     [messages, blocked],
   );
   const others = members.filter(({ id }) => id !== me);
+  // Topic rooms are for talking out loud, with the text chat beside it.
+  const stage = kind === "public" && voice;
   const partner = kind === "match" ? others[0] : undefined;
 
   function friendship(id: string) {
@@ -77,8 +79,8 @@ export function RoomView({
   }
 
   return (
-    <main className="mx-auto flex h-svh w-full max-w-6xl flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+    <main className="flex h-svh w-full flex-col">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-curb bg-paper px-4 py-2.5 sm:px-6 sm:py-3">
         {start}
         <div className={kind === "match" ? "min-w-0 flex-1 basis-full sm:basis-0" : "min-w-0 flex-1"}>
           <h1 className="flex items-center gap-2.5 text-lg font-bold">
@@ -100,7 +102,7 @@ export function RoomView({
         {actions}
       </header>
       {friends && friends.requests.length > 0 && (
-        <div className="max-h-40 shrink-0 overflow-y-auto px-3 pb-3 sm:px-6">
+        <div className="max-h-40 shrink-0 overflow-y-auto px-3 pt-3 sm:px-6">
           <FriendRequests
             requests={friends.requests}
             onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
@@ -113,11 +115,16 @@ export function RoomView({
           {problem}
         </p>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
-          {(kind === "public" || (voice && !ended)) && (
-            <aside className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto rounded-xl bg-paper p-3 mx-3 sm:mt-2 sm:mr-6 sm:ml-0 sm:mb-5 sm:max-h-none sm:w-56 lg:w-64">
+        <div className={`flex min-h-0 flex-1 flex-col ${stage ? "sm:flex-row" : "sm:flex-row-reverse"}`}>
+          {stage && (
+            <div className="flex max-h-[48%] min-h-0 min-w-0 flex-col sm:max-h-none sm:flex-1">
+              <VoicePanel roomId={roomId} me={me} direct={false} ready={connected} hidden={blocked} people={members} onPerson={setPerson} />
+            </div>
+          )}
+          {!stage && (kind === "public" || (voice && !ended)) && (
+            <aside className="flex max-h-[40%] shrink-0 flex-col gap-3 overflow-y-auto border-curb bg-paper px-4 py-3 max-sm:border-b sm:max-h-none sm:w-60 sm:border-l sm:p-5 lg:w-80">
               {voice && !ended && (
-                <VoicePanel roomId={roomId} me={me} direct={kind === "match"} ready={connected} hidden={blocked} onPerson={setPerson} />
+                <VoicePanel roomId={roomId} me={me} direct ready={connected} hidden={blocked} onPerson={setPerson} />
               )}
               {kind === "public" && (
                 <section aria-label="People here">
@@ -140,9 +147,9 @@ export function RoomView({
               )}
             </aside>
           )}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${stage ? "sm:w-72 sm:flex-none lg:w-96" : ""}`}>
             {!connected && !ended && (
-              <p role="status" className="px-4 pt-3 text-muted sm:px-6">
+              <p role="status" className="mx-auto w-full max-w-4xl px-4 pt-3 text-muted sm:px-6">
                 Connecting…
               </p>
             )}
@@ -157,7 +164,7 @@ export function RoomView({
               onPerson={setPerson}
             />
             {ended && (
-              <div role="status" className="flex flex-wrap items-center gap-4 p-4 sm:px-6">
+              <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">
                 <p className="flex-1">This conversation has ended.</p>
                 {whenEnded}
               </div>

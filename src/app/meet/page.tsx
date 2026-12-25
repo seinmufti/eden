@@ -4,15 +4,18 @@ import { accountsFor } from "@/lib/email";
 import { voiceIsSetUp } from "@/lib/livekit";
 import { requireVisitor } from "@/lib/visitor";
 
-export default function MeetPage() {
+type Props = { searchParams: Promise<{ by?: string | string[] }> };
+
+export default function MeetPage({ searchParams }: Props) {
   return (
     <Suspense fallback={<main aria-busy="true" className="flex-1" />}>
-      <MeetContent />
+      <MeetContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function MeetContent() {
-  const { id, status } = await requireVisitor();
-  return <Meet me={id} nickname={status.nickname} voice={voiceIsSetUp()} accounts={accountsFor(status)} />;
+async function MeetContent({ searchParams }: Props) {
+  const [{ id, status }, { by }] = await Promise.all([requireVisitor(), searchParams]);
+  const mode = by === "voice" && voiceIsSetUp() ? "voice" : "text";
+  return <Meet key={mode} me={id} nickname={status.nickname} mode={mode} accounts={accountsFor(status)} />;
 }

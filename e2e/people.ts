@@ -25,7 +25,7 @@ export const test = base.extend<{ guest: NewGuest }>({
       await page.getByLabel("Nickname").fill(nickname);
       await page.getByLabel("I'm 18 or older").check();
       await page.getByRole("button", { name: "Start strolling" }).click();
-      await expect(page.getByRole("link", { name: "Meet someone" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Meet someone by text" })).toBeVisible();
       return page;
     });
     // Anyone left open would keep looking for matches during the next test.
@@ -43,9 +43,8 @@ export async function say(page: Page, text: string) {
 }
 
 export async function lookForText(page: Page) {
-  await page.goto("/meet");
-  if (process.env.LIVEKIT_URL) await page.getByText("Text", { exact: true }).click();
-  await page.getByRole("button", { name: "Find someone" }).click();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Meet someone by text" }).click();
 }
 
 export async function pair(a: Page, b: Page) {

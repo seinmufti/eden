@@ -19,7 +19,7 @@ Built with Next.js, plain Postgres and LiveKit (voice).
 
 ## Hosting
 
-Stroll is served at nordlyssolutions.com/stroll. It is its own Vercel project, built with the base path `/stroll`, and the `nordlys` repo passes that path to it (`src/data/hosted-routes.ts` and `src/proxy.ts` there). Locally it runs at the root.
+Stroll is served at stroll.chat by its own Vercel project. It used to be at nordlyssolutions.com/stroll (and /eden); the `nordlys` repo still passes those paths here, and `next.config.ts` sends them to stroll.chat.
 
 It needs `DATABASE_URL` (any Postgres) and `SESSION_SECRET`; `.env.example` explains them all. It deploys with `vercel deploy --prod`. The database is Neon, added through Vercel, and `.env.local` points at that live database, so use `npm run dev:local` for trying things out.
 

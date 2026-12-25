@@ -6,9 +6,10 @@ import { BASE_PATH } from "@/lib/base-path";
 import { captureOptions, GateProcessor, micSettings, onMicChange } from "@/lib/mic";
 import type { Person } from "@/lib/types";
 import { Face } from "./Faces";
+import { GearIcon, HangUpIcon, MicIcon } from "./icons";
 import { MicSettings } from "./MicSettings";
+import { VoiceStage, type Speaker } from "./VoiceStage";
 
-type Speaker = Person & { muted: boolean; speaking: boolean };
 type State = "off" | "connecting" | "on" | "reconnecting";
 
 const micProblem = (error: unknown) =>
@@ -22,8 +23,8 @@ const ownTrack = (room: Room | null) =>
 const captureKey = () => JSON.stringify(captureOptions(micSettings()));
 
 /**
- * Voice for one room. Topic rooms start as listen-only; a match (`direct`)
- * connects by itself with the microphone on.
+ * Voice for one room. A topic room shows its `people` large and starts as
+ * listen-only; a match (`direct`) connects by itself with the microphone on.
  */
 export function VoicePanel({
   roomId,
@@ -31,6 +32,7 @@ export function VoicePanel({
   direct,
   ready,
   hidden,
+  people,
   onPerson,
 }: {
   roomId: string;
@@ -39,6 +41,8 @@ export function VoicePanel({
   /** False until Stroll has let us into the room, which voice depends on. */
   ready: boolean;
   hidden: ReadonlySet<string>;
+  /** Everyone in a topic room, in voice or not. Left out for a match. */
+  people?: Person[];
   onPerson: (person: Person) => void;
 }) {
   const [state, setState] = useState<State>("off");
@@ -200,14 +204,16 @@ export function VoicePanel({
     };
   }, [direct, join, leave]);
 
-  const button = "h-9 rounded-lg px-4 text-sm font-semibold";
-  const strong = `${button} bg-night text-white hover:bg-night-soft`;
-  const quiet = `${button} border border-line hover:bg-curb`;
+  const button = people ? "h-10 rounded-full px-3 text-sm font-bold sm:h-12 sm:px-5 lg:px-7 lg:text-base short:sm:h-9 short:sm:px-3 short:sm:text-sm" : "h-9 rounded-lg px-4 text-sm font-semibold";
+  const strong = `${button} ${people ? "bg-mint text-ink hover:bg-white" : "bg-night text-white hover:bg-night-soft"}`;
 
-  return (
-    <section aria-label="Voice" className="flex flex-col gap-3">
-      <div ref={audio} hidden />
-      <div className="flex flex-wrap items-center gap-2">
+  const round = `flex shrink-0 items-center justify-center rounded-full ${people ? "size-11 sm:size-14 short:sm:size-10" : "size-10"}`;
+  const plain = people ? "bg-white/12 text-white hover:bg-white/25" : "border border-line hover:bg-curb";
+  const icon = people ? "size-5 sm:size-6 short:sm:size-5" : "size-5";
+
+  const controls = (
+    <>
+      <div className={`flex flex-wrap items-center gap-2 ${people ? "justify-center max-sm:gap-1.5 lg:gap-3" : ""}`}>
         {state === "off" && (
           <button className={`${strong} disabled:opacity-60`} disabled={!ready} onClick={() => join(direct)}>
             {direct ? "Reconnect voice" : "Join voice"}
@@ -216,17 +222,22 @@ export function VoicePanel({
         {state === "connecting" && <p role="status">Connecting voice…</p>}
         {state === "reconnecting" && <p role="status">Reconnecting voice…</p>}
         {state === "on" && (
-          <button className={micOn ? quiet : strong} onClick={() => setMic(!micOn)}>
-            {micOn ? "Mute" : "Turn on mic"}
+          <button
+            aria-label={micOn ? "Mute" : "Turn on mic"}
+            title={micOn ? "Mute" : "Turn on mic"}
+            onClick={() => setMic(!micOn)}
+            className={`${round} ${micOn ? "bg-mint text-ink hover:brightness-95" : plain}`}
+          >
+            <MicIcon off={!micOn} className={icon} />
           </button>
         )}
         {state !== "off" && !direct && (
-          <button className={quiet} onClick={leave}>
-            Leave voice
+          <button aria-label="Leave voice" title="Leave voice" onClick={leave} className={`${round} order-last bg-[#d62f49] text-white hover:bg-[#b8203f]`}>
+            <HangUpIcon className={icon} />
           </button>
         )}
-        <button className={quiet} onClick={() => setSettingUp(true)}>
-          Mic settings
+        <button aria-label="Mic settings" title="Mic settings" onClick={() => setSettingUp(true)} className={`${round} ${plain}`}>
+          <GearIcon className={icon} />
         </button>
         {needsTap && (
           <button className={strong} onClick={() => room.current?.startAudio()}>
@@ -234,15 +245,29 @@ export function VoicePanel({
           </button>
         )}
       </div>
-      {state === "off" && !direct && !error && (
-        <p className="text-xs text-muted">You join listening. Nobody hears you until you turn on your mic.</p>
-      )}
       {settingUp && <MicSettings onClose={() => setSettingUp(false)} />}
       {error && (
-        <p role="alert" className="text-alert">
+        <p role="alert" className={people ? "text-center text-pink" : "text-alert"}>
           {error}
         </p>
       )}
+    </>
+  );
+
+  if (people) {
+    return (
+      <section aria-label="Voice" className="flex min-h-0 flex-1 flex-col bg-night text-white">
+        <div ref={audio} hidden />
+        <VoiceStage people={people} speakers={speakers.length ? speakers : null} me={me} hidden={hidden} onPerson={onPerson} />
+        <div className="flex shrink-0 flex-col gap-2 px-3 pt-1 pb-3 sm:pt-3 short:sm:pt-1 sm:pb-[min(1.75rem,4svh)]">{controls}</div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Voice" className="flex flex-col gap-3">
+      <div ref={audio} hidden />
+      {controls}
       {speakers.length > 0 && (
         <ul className="flex flex-wrap gap-2 sm:flex-col">
           {speakers.map((speaker) => (

@@ -44,6 +44,7 @@ export function ChatPanel({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const atBottom = useRef(true);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function ChatPanel({
   async function submit() {
     const body = draft.trim();
     if (!body || sending) return;
+    box.current?.focus(); // Ready for the next message, also after pressing Send.
     setSending(true);
     atBottom.current = true;
     const problem = await onSend(body).catch(() => "Not sent. Check your connection and try again.");
@@ -78,57 +80,59 @@ export function ChatPanel({
         onScroll={({ currentTarget: box }) => {
           atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+        className="min-h-0 flex-1 overflow-y-auto"
       >
-        {messages.length === 0 && <p className="text-muted">{empty}</p>}
-        {messages.map((message, index) => (
-          <div
-            key={message.id}
-            className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
-              startsGroup(message, messages[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
-            }`}
-          >
-            {startsGroup(message, messages[index - 1]) && (
-              <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
-                {message.user_id && message.user_id !== me ? (
-                  <button
-                    onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
-                    className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
-                  >
-                    <Face name={message.author_name} className="size-6" />
-                    <span className="truncate">{message.author_name}</span>
-                  </button>
-                ) : (
-                  <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    {message.user_id !== me && <Face name={message.author_name} className="size-6" />}
-                    <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
-                  </span>
-                )}
-                <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
-                  {time(message.created_at)}
-                </time>
-              </p>
-            )}
-            <p
-              dir="auto"
-              className={`max-w-[min(85%,65ch)] rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${
-                message.user_id === me ? "bg-mint" : "bg-paper"
+        <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
+          {messages.length === 0 && <p className="text-muted">{empty}</p>}
+          {messages.map((message, index) => (
+            <div
+              key={message.id}
+              className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
+                startsGroup(message, messages[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
               }`}
             >
-              {message.body}
-            </p>
-          </div>
-        ))}
+              {startsGroup(message, messages[index - 1]) && (
+                <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
+                  {message.user_id && message.user_id !== me ? (
+                    <button
+                      onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
+                      className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
+                    >
+                      <Face name={message.author_name} className="size-6" />
+                      <span className="truncate">{message.author_name}</span>
+                    </button>
+                  ) : (
+                    <span className="flex min-w-0 items-center gap-2 font-semibold">
+                      {message.user_id !== me && <Face name={message.author_name} className="size-6" />}
+                      <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
+                    </span>
+                  )}
+                  <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
+                    {time(message.created_at)}
+                  </time>
+                </p>
+              )}
+              <p
+                dir="auto"
+                className={`max-w-[min(85%,65ch)] rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${
+                  message.user_id === me ? "bg-mint" : "bg-paper"
+                }`}
+              >
+                {message.body}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
       {/* Always there, so the messages don't jump when someone starts typing. */}
-      {!closed && <p className="h-7 shrink-0 truncate px-4 text-sm text-muted sm:px-6">{typingLabel(typing)}</p>}
+      {!closed && <p className="mx-auto h-7 w-full max-w-4xl shrink-0 truncate px-4 text-sm text-muted sm:px-6">{typingLabel(typing)}</p>}
       {!closed && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
           }}
-          className="p-3 pt-1 sm:px-6 sm:pb-4"
+          className="mx-auto w-full max-w-4xl p-3 pt-1 sm:px-6 sm:pb-6"
         >
           {error && (
             <p role="alert" className="mb-2 text-alert">
@@ -137,6 +141,7 @@ export function ChatPanel({
           )}
           <div className="flex items-end gap-2">
             <textarea
+              ref={box}
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
