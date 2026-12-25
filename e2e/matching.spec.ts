@@ -63,13 +63,19 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
   await warden.getByRole("link", { name: "Review reports" }).click();
   await expect(warden.getByRole("heading", { name: "Thorn" })).toBeVisible();
   await warden.getByText("Messages before the report (1)").click();
-  await expect(warden.getByText("a nasty threat")).toBeVisible();
+  await expect(warden.getByRole("article").getByText("a nasty threat")).toBeVisible();
   await warden.getByLabel(/^Reason/).fill("Threatening people");
   await warden.getByRole("button", { name: "Ban", exact: true }).click();
   await expect(warden.getByText("Nothing to review.")).toBeVisible();
 
   await expect(birch.getByRole("heading", { name: "You're banned from Stroll" })).toBeVisible();
   await expect(birch.getByText("Threatening people")).toBeVisible();
+
+  await warden.goto("/admin");
+  await warden.getByLabel("Search by name or words").fill("thorn");
+  await warden.getByRole("button", { name: "Search" }).click();
+  await expect(warden.getByText("Ash and Thorn")).toBeVisible();
+  await warden.screenshot({ path: "test-results/chats.png", fullPage: true });
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
 });
 
@@ -114,16 +120,39 @@ test("fits a phone", async ({ guest }) => {
   await ash.screenshot({ path: "test-results/phone-match.png" });
 });
 
-test("says everyone's asleep when nobody turns up, and keeps looking", async ({ guest }) => {
+test("a quiet bot keeps someone company, once, until a real person turns up", async ({ guest }) => {
+  test.setTimeout(100_000);
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  const searching = ash.getByRole("heading", { name: "Looking for someone…" });
+  const bot = ash.getByRole("heading", { name: "Quiet dude bot" });
   await ash.setViewportSize({ width: 375, height: 667 });
   await lookForText(ash);
-  await expect(ash.getByRole("heading", { name: "Looking for someone…" })).toBeVisible();
-  await expect(ash.getByText("Everyone's sleeping")).toHaveCount(0);
-  await expect(ash.getByText("Everyone's sleeping")).toBeVisible({ timeout: 25_000 });
-  await ash.screenshot({ path: "test-results/asleep.png" });
+  await expect(searching).toBeVisible();
+  await expect(bot).toBeVisible();
+  await say(ash, "anyone there?");
+  await expect(ash.getByText("anyone there?")).toBeVisible();
+  await ash.screenshot({ path: "test-results/quiet-dude.png" });
   await lookForText(birch);
-  for (const page of [ash, birch]) await expect(page.getByText("You're both here. Say hello.")).toBeVisible();
+  await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "Ash" })).toBeVisible();
+  await expect(birch.getByText("anyone there?")).toHaveCount(0);
+  await birch.close();
+
+  await ash.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(bot).toBeVisible();
+  await ash.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(searching).toBeVisible();
+  await expect(ash.getByText("Everyone's sleeping")).toBeVisible({ timeout: 25_000 });
+  await expect(bot).toHaveCount(0);
+  await ash.screenshot({ path: "test-results/asleep.png" });
+  await ash.goto("/"); // A new visit, so he may come again.
+  await ash.getByRole("link", { name: "Meet someone by voice" }).click();
+  await expect(bot).toBeVisible();
+  await expect(ash.getByText("Muted")).toBeVisible();
+  await ash.setViewportSize({ width: 1280, height: 720 });
+  await ash.screenshot({ path: "test-results/quiet-dude-voice.png" });
+  await ash.getByRole("link", { name: "Stop", exact: true }).click();
+  await expect.poll(async () => (await sql("select 1 from match_queue")).length).toBe(0);
 });
 
 test("a guest who makes a friend in a match can register without leaving it", async ({ guest }) => {

@@ -1,6 +1,8 @@
 import "server-only";
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
+import { chatReport } from "./chat-report";
+import type { MatchChat } from "./types";
 
 const local = () => process.env.NODE_ENV === "development";
 
@@ -43,6 +45,12 @@ export async function emailFeedback(name: string, text: string) {
     text,
   });
 }
+
+export const chatReportIsSetUp = () => Boolean(process.env.CHAT_REPORT_EMAIL && process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+
+/** Emails the finished 1-on-1 chats to CHAT_REPORT_EMAIL. */
+export const emailChats = (chats: MatchChat[]) =>
+  send({ from: process.env.EMAIL_FROM, to: process.env.CHAT_REPORT_EMAIL!, ...chatReport(chats) });
 
 async function send({ to, ...email }: { from?: string; to: string; subject: string; text: string }) {
   const response = await fetch("https://api.resend.com/emails", {

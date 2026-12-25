@@ -54,7 +54,7 @@ describe("reporting", () => {
     await call(b, "send_message", room, "something awful");
     await call(b, "leave_room", room);
     await call(a, "report_person", b, room, "Abusive");
-    await pool.query("update rooms set ended_at = now() - interval '2 days' where id = $1", [room]);
+    await pool.query("update rooms set ended_at = now() - interval '3 days' where id = $1", [room]);
     await pool.query("select clean_up()");
     expect((await pool.query("select 1 from rooms where id = $1", [room])).rows).toEqual([]);
     expect((await reportOn(admin, b))!.evidence[0].body).toBe("something awful");

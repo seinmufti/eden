@@ -9,15 +9,20 @@ import { captureOptions, micSettings } from "@/lib/mic";
 import { every } from "@/lib/ticker";
 import type { MatchMode } from "@/lib/types";
 import { Face } from "./Faces";
+import { QuietDude } from "./QuietDude";
 import { RoomView, type Accounts } from "./RoomView";
 
 const POLL_MS = 3000;
 const QUIET_MS = 15_000;
+const BOT_MS = 8_000;
+const BOT_AGAIN_MS = 10 * 60_000; // As long as for a person you just left.
+
+let leftBot = -Infinity;
 
 const strong = "h-10 rounded-lg bg-night px-5 text-sm font-bold text-white hover:bg-night-soft disabled:opacity-60";
 const quiet = "h-10 rounded-lg border border-line px-5 text-sm font-semibold hover:bg-curb disabled:opacity-60";
 
-type Stage = { at: "asking" } | { at: "refused" } | { at: "waiting" } | { at: "matched"; room: string };
+type Stage = { at: "asking" } | { at: "refused" } | { at: "waiting" } | { at: "bot" } | { at: "matched"; room: string };
 
 const STRANGERS = ["wren", "poppy", "atlas", "juno", "sage", "echo", "fable", "onyx", "clover", "rio"];
 
@@ -100,9 +105,19 @@ export function Meet({
     };
   }, [asking]);
 
+  // Nobody yet, so the bot keeps them company. Not while Stroll can't be reached, as the search isn't running then.
   const waiting = stage.at === "waiting";
+  const alone = waiting && !error;
   useEffect(() => {
-    if (!waiting) return;
+    if (!alone || Date.now() - leftBot < BOT_AGAIN_MS) return;
+    const timer = setTimeout(() => setStage({ at: "bot" }), BOT_MS);
+    return () => clearTimeout(timer);
+  }, [alone]);
+
+  // The search goes on beside the bot, and a real person takes his place.
+  const searching = waiting || stage.at === "bot";
+  useEffect(() => {
+    if (!searching) return;
     let stopped = false;
     const check = () => void look(() => stopped);
     const now = setTimeout(check);
@@ -114,7 +129,7 @@ export function Meet({
       stopTicking();
       stopListening();
     };
-  }, [waiting]);
+  }, [searching]);
 
   // Going to another page inside Stroll also has to stop the search or the match,
   // and start over if this page is shown again.
@@ -132,6 +147,34 @@ export function Meet({
     if (error) return setError(explain(error));
     setError(null);
     setStage({ at: "waiting" });
+  }
+
+  if (stage.at === "bot") {
+    const leave = () => {
+      leftBot = Date.now();
+    };
+    return (
+      <QuietDude
+        me={me}
+        voice={mode === "voice"}
+        actions={
+          <div className="flex gap-2">
+            <Link href="/" className={`${quiet} flex items-center`} onClick={leave}>
+              Stop
+            </Link>
+            <button
+              className={strong}
+              onClick={() => {
+                leave();
+                setStage({ at: "waiting" });
+              }}
+            >
+              Next
+            </button>
+          </div>
+        }
+      />
+    );
   }
 
   if (stage.at === "matched") {

@@ -61,6 +61,16 @@ export type VisitDay = {
   wrote: number;
 };
 
+/** One 1-on-1 chat, for admins. `seconds` is null while it goes on. */
+export type MatchChat = {
+  id: string;
+  mode: MatchMode;
+  began_at: string;
+  seconds: number | null;
+  people: string[];
+  messages: Pick<Message, "id" | "author_name" | "body">[];
+};
+
 /** The 1-on-1 chats that began on one day, by voice or by text. */
 export type MatchDay = {
   day: string;
