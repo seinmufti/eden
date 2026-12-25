@@ -330,7 +330,7 @@ export function VoicePanel({
               >
                 <Face
                   name={speaker.nickname}
-                  className={`size-7 ${speaker.speaking && !hidden.has(speaker.id) ? "animate-talk" : ""} ${
+                  className={`size-7 ${
                     speaker.muted || hidden.has(speaker.id) ? "opacity-50" : ""
                   }`}
                 />

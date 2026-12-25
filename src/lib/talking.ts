@@ -1,11 +1,7 @@
 import type { Participant, Room } from "livekit-client";
+import { EVERY, SAMPLES, voiceMeter } from "./voice-meter";
 
-const EVERY = 60; // Milliseconds.
-const QUIET = -48; // Decibels. Never counts as talking below this.
-const ABOVE_NOISE = 10; // How far a voice has to rise above the person's background.
-const HOLD = 250; // Stays on between syllables.
-
-type Meter = { track: MediaStreamTrack; source: MediaStreamAudioSourceNode; analyser: AnalyserNode; floor: number; loud: number; until: number };
+type Meter = { track: MediaStreamTrack; source: MediaStreamAudioSourceNode; analyser: AnalyserNode; hears: ReturnType<typeof voiceMeter> };
 
 const trackOf = (participant: Participant) =>
   participant.isMicrophoneEnabled
@@ -18,7 +14,7 @@ const trackOf = (participant: Participant) =>
  */
 export function watchTalking(room: Room, onChange: () => void) {
   const context = new AudioContext();
-  const samples = new Float32Array(2048);
+  const samples = new Float32Array(SAMPLES);
   const meters = new Map<string, Meter>();
   let talking = new Set<string>();
 
@@ -35,18 +31,11 @@ export function watchTalking(room: Room, onChange: () => void) {
       analyser.fftSize = samples.length;
       const source = context.createMediaStreamSource(new MediaStream([track]));
       source.connect(analyser);
-      meter = { track, source, analyser, floor: -60, loud: 0, until: 0 };
+      meter = { track, source, analyser, hears: voiceMeter(context.sampleRate) };
       meters.set(id, meter);
     }
     meter.analyser.getFloatTimeDomainData(samples);
-    let power = 0;
-    for (const sample of samples) power += sample * sample;
-    const level = Math.max(-90, 10 * Math.log10(power / samples.length + 1e-10));
-    // The background: drops quickly in a pause and creeps up while it is loud.
-    meter.floor += level < meter.floor ? (level - meter.floor) * 0.3 : 0.12;
-    meter.loud = level > Math.max(QUIET, meter.floor + ABOVE_NOISE) ? meter.loud + 1 : 0;
-    if (meter.loud >= 2) meter.until = performance.now() + HOLD; // One alone is a click.
-    return performance.now() < meter.until;
+    return meter.hears(samples, performance.now());
   }
 
   const timer = setInterval(() => {

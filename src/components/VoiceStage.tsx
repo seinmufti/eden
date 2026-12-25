@@ -62,7 +62,7 @@ export function VoiceStage({
               >
                 <Face
                   name={person.nickname}
-                  className={`size-12 sm:aspect-square sm:h-[56%] sm:w-auto short:sm:size-11 ${speaking ? "animate-talk" : ""} ${away ? "opacity-40" : ""}`}
+                  className={`size-12 sm:aspect-square sm:h-[56%] sm:w-auto short:sm:size-11 ${away ? "opacity-40" : ""}`}
                 />
                 <span className="flex max-w-full flex-col items-center leading-tight">
                   <span className="max-w-full truncate text-sm font-semibold lg:text-base short:sm:text-sm">
