@@ -36,3 +36,10 @@ export const FeedbackIcon = ({ className }: Props) => (
     <path d="M21 11.500a8.500 8.500 0 0 1-12.300 7.600L3 21l1.900-5.700A8.500 8.500 0 1 1 21 11.500ZM8.500 11.500h.01M12.500 11.500h.01M16.500 11.500h.01" />
   </svg>
 );
+
+export const SpeakerIcon = ({ className }: Props) => (
+  <svg {...line} className={className}>
+    <path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" />
+    <path d="M15.500 8.500a5 5 0 0 1 0 7M18.500 5.500a9 9 0 0 1 0 13" />
+  </svg>
+);

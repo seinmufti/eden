@@ -87,6 +87,13 @@ test("the login form works with only the keyboard", async ({ browser }) => {
   await context.close();
 });
 
+test("the dictionary scrap says the word", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Start strolling" })).toBeVisible();
+  await page.getByRole("button", { name: "Hear how to say stroll" }).click();
+  await expect.poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.ended && audio.duration > 0.2)).toBe(true);
+});
+
 test("feedback is kept for the admin page", async ({ guest }) => {
   const ash = await guest("Ash");
   const text = `More rooms please ${Date.now()}`;
