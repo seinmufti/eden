@@ -76,8 +76,9 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
   await expect(birch.getByText("Threatening people")).toBeVisible();
 
   await warden.goto("/admin/archive");
-  await warden.getByRole("link", { name: "Ash and Thorn" }).click();
+  await warden.getByRole("button", { name: "Ash and Thorn" }).click();
   await expect(warden.getByRole("region", { name: "Ash and Thorn" }).getByText("a nasty threat")).toBeVisible();
+  await expect(warden.getByText("Thorn was banned")).toBeVisible();
   await warden.screenshot({ path: "test-results/chats.png", fullPage: true });
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
 });
@@ -90,10 +91,16 @@ test("an admin watches the active chats", async ({ guest }) => {
   const active = watcher.getByRole("main");
   await expect(active.getByText("Ash and Juniper")).toBeVisible();
   await say(birch, "said while watching");
-  await expect(active.getByText("said while watching")).toBeVisible({ timeout: 15_000 });
+  await expect(watcher.getByText("1 new message")).toBeVisible();
+  await expect(active.getByText("said while watching")).toHaveCount(0); // The page holds still.
+  await watcher.screenshot({ path: "test-results/admin-popup.png" });
+  await watcher.getByRole("button", { name: "Show" }).click();
+  await expect(active.getByText("said while watching")).toBeVisible();
+  await expect(watcher.getByText("1 new message")).toHaveCount(0);
   await watcher.screenshot({ path: "test-results/active-chats.png", fullPage: true });
   await birch.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(active.getByText("Ash and Juniper")).toBeHidden({ timeout: 15_000 });
+  await expect(watcher.getByRole("link", { name: "Active chats", exact: true })).toBeVisible(); // Its count is gone.
+  await expect(active.getByText("Nobody is chatting right now.")).toBeVisible();
 
   // More than a page of older ones.
   await sql("update upkeep set review_from = now() - interval '1 day'");
@@ -101,13 +108,24 @@ test("an admin watches the active chats", async ({ guest }) => {
   await watcher.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Archive" }).click();
   const chats = watcher.getByRole("region", { name: "Chats" });
   await expect(chats.getByText("Ash and Juniper")).toBeVisible();
-  await watcher.getByRole("link", { name: "Older" }).click();
+  await watcher.getByRole("link", { name: "Next" }).click();
   await expect(chats.getByText("Ash and Juniper")).toBeHidden();
   await expect(chats.getByText("Nobody left")).not.toHaveCount(0);
-  await watcher.getByRole("link", { name: "Newest" }).click();
-  await chats.getByRole("link", { name: "Ash and Juniper" }).click();
+  await watcher.getByRole("link", { name: "Previous" }).click();
+  await expect(chats.getByText("Ash and Juniper")).toBeVisible();
+  const lengths = () => chats.locator("tbody tr td:nth-child(4)").first();
+  await chats.getByRole("link", { name: "Length" }).click();
+  await expect(lengths()).toHaveText(/^80 min/);
+  await watcher.screenshot({ path: "test-results/admin-sorted.png" });
+  await chats.getByRole("link", { name: "Length" }).click();
+  await expect(lengths()).toHaveText(/ s$/);
+  await expect(lengths()).not.toHaveText(/min/);
+  await chats.getByRole("link", { name: "Started" }).click();
+  await chats.getByRole("button", { name: "Ash and Juniper" }).click();
   await watcher.setViewportSize({ width: 375, height: 700 });
   await expect(watcher.getByRole("region", { name: "Ash and Juniper" }).getByText("said while watching")).toBeVisible();
+  await expect(chats.getByText("Juniper left")).toBeVisible();
+  await expect(chats.getByText("Conversation ended")).toBeVisible();
   for (const page of ["archive", "active", "reports", "feedback", ""]) {
     if (page !== "archive") await watcher.goto(`/admin/${page}`);
     await expect(watcher.getByRole("heading", { level: 1 })).toBeVisible();
@@ -122,8 +140,8 @@ test("fits a phone", async ({ guest }) => {
   const fits = () => ash.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   expect(await fits()).toBe(true);
   await ash.screenshot({ path: "test-results/phone-home.png" });
-  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Game Table/ }).click();
-  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Game Table/ }).click();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Gaming/ }).click();
+  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Gaming/ }).click();
   await say(birch, "Anyone else up late tonight?");
   await expect(ash.getByText("Anyone else up late tonight?").last()).toBeVisible();
   expect(await fits()).toBe(true);

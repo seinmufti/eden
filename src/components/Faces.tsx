@@ -112,7 +112,7 @@ export function Wordmark({ bare, className = "" }: { bare?: boolean; className?:
 
 // These carry white text.
 const ROOM_COLORS = ["#a8246b", "#0b6e58", "#5f3aa8", "#a63d2f", "#22607f", "#3c3654"];
-const KNOWN_ROOMS = ["Now Playing", "Game Table", "Big Questions", "The Porch", "Language Swap", "Night Owls"];
+const KNOWN_ROOMS = ["Now Playing", "Gaming", "Big Questions", "The Porch", "Language Swap", "Night Owls"];
 
 export function roomColor(name: string) {
   const known = KNOWN_ROOMS.indexOf(name);

@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useNews } from "./AdminNews";
 
-export function AdminNav({ active, reports }: { active: number; reports: number }) {
+export function AdminNav() {
   const path = usePathname();
+  const news = useNews();
   const pages = [
     { href: "/admin", name: "Overview", count: 0 },
-    { href: "/admin/active", name: "Active chats", count: active, color: "bg-mint" },
+    { href: "/admin/active", name: "Active chats", count: Object.keys(news.chats).length, color: "bg-mint" },
     { href: "/admin/archive", name: "Archive", count: 0 },
-    { href: "/admin/reports", name: "Reports", count: reports, color: "bg-pink" },
+    { href: "/admin/reports", name: "Reports", count: news.reports.length, color: "bg-pink" },
     { href: "/admin/feedback", name: "Feedback", count: 0 },
   ];
   return (

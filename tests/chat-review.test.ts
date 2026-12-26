@@ -12,7 +12,7 @@ async function newAdmin() {
   await pool.query("update profiles set is_admin = true where id = $1", [admin]);
   return admin;
 }
-const past = (user: string, before: string | null = null) => call<MatchChat[]>(user, "past_chats", before);
+const past = (user: string, sort = "newest", until: string | null = null, page = 1) => call<MatchChat[]>(user, "past_chats", sort, until, page);
 
 it("lists finished chats, for admins only", async () => {
   const { a, room } = await matchedPair();
@@ -64,11 +64,60 @@ it("keeps chats, and pages back through them", async () => {
     const admin = await newAdmin();
     const kept = (await past(admin)).find(({ id }) => id === room)!;
     expect(kept).toMatchObject({ id: room, messages: [{ body: "keep this pistachio" }] });
-    expect((await past(admin, new Date(Date.now() - 80 * 86_400_000).toISOString())).map(({ id }) => id)).toEqual([room]);
-    expect(await past(admin, kept.began_at)).toEqual([]);
+    expect((await past(admin, "newest", new Date(Date.now() - 80 * 86_400_000).toISOString())).map(({ id }) => id)).toEqual([room]);
+    expect(await past(admin, "newest", new Date(Date.now() - 100 * 86_400_000).toISOString())).toEqual([]);
   } finally {
     await pool.query("update upkeep set review_from = $1", [rows[0].review_from]);
   }
+});
+
+it("says how each chat ended", async () => {
+  const admin = await newAdmin();
+  const ending = async (room: string) => (await past(admin)).find(({ id }) => id === room)!.ending;
+  const away = (room: string, user: string) =>
+    pool.query("update room_members set last_seen = now() - interval '151 seconds' where room_id = $1 and user_id = $2", [room, user]);
+
+  const left = await matchedPair();
+  await call(left.b, "leave_room", left.room);
+  expect(await ending(left.room)).toBe("Birch left");
+  await pool.query("update profiles set nickname = 'Renamed' where id = $1", [left.b]);
+  await call(left.a, "leave_room", left.room);
+  expect(await ending(left.room)).toBe("Birch left");
+
+  const gone = await matchedPair();
+  await away(gone.room, gone.b);
+  await call(gone.a, "room_sync", gone.room, null);
+  expect(await ending(gone.room)).toBe("Birch disconnected");
+
+  const both = await matchedPair();
+  await away(both.room, both.a);
+  await away(both.room, both.b);
+  await call(null, "clean_up");
+  expect(await ending(both.room)).toBe("Ash and Birch disconnected");
+
+  const blocked = await matchedPair();
+  await call(blocked.a, "block_person", blocked.b);
+  expect(await ending(blocked.room)).toBe("Ash blocked Birch");
+
+  const banned = await matchedPair();
+  await call(banned.a, "report_person", banned.b, banned.room, "Threats");
+  const report = (await call<{ id: number; reported_id: string }[]>(admin, "open_reports")).find((r) => r.reported_id === banned.b)!;
+  await call(admin, "ban_from_report", report.id, 7, "Threats");
+  expect(await ending(banned.room)).toBe("Birch was banned");
+});
+
+it("sorts the archive by length, over all its pages", async () => {
+  const admin = await newAdmin();
+  await pool.query("insert into rooms (kind, match_mode, created_at, ended_at) select 'match', 'text', now(), now() + n * interval '1 minute' from generate_series(1, 60) n");
+  const later = new Date(Date.now() + 86_400_000).toISOString();
+  const seconds = async (sort: string) =>
+    [...(await past(admin, sort, later)), ...(await past(admin, sort, later, 2))].map((chat) => chat.seconds!);
+  const longest = await seconds("longest");
+  expect(longest.length).toBeGreaterThanOrEqual(60);
+  expect(longest).toEqual(longest.toSorted((a, b) => b - a));
+  const shortest = await seconds("shortest");
+  expect(shortest).toEqual(shortest.toSorted((a, b) => a - b));
+  await pool.query("delete from rooms where ended_at > now()");
 });
 
 it("reports each finished chat once, and once a day", async () => {
@@ -88,8 +137,8 @@ it("reports each finished chat once, and once a day", async () => {
 });
 
 it("writes the email", () => {
-  const chat = { id: "1", mode: "text", began_at: "2026-12-26T01:05:00Z", seconds: 75, people: ["Ash", "Birch"], messages: [{ id: 1, author_name: "Ash", body: "hi" }] } as MatchChat;
+  const chat = { id: "1", mode: "text", began_at: "2026-12-26T01:05:00Z", seconds: 75, ending: "Birch left", people: ["Ash", "Birch"], messages: [{ id: 1, author_name: "Ash", body: "hi" }] } as MatchChat;
   const { subject, text } = chatReport([chat, { ...chat, id: "2", mode: "voice", messages: [] }]);
   expect(subject).toBe("Stroll: 2 chats, 1 with messages");
-  expect(text).toContain("Ash and Birch\nText, 26 Dec 2026, 04:05, 1 min 15 s\n\nAsh: hi");
+  expect(text).toContain("Ash and Birch\nText, 26 Dec 2026, 04:05, 1 min 15 s\n\nAsh: hi\n\nBirch left\nConversation ended");
 });

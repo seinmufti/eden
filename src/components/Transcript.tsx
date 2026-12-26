@@ -1,18 +1,28 @@
 import type { MatchChat } from "@/lib/types";
 import { Empty } from "./Panel";
 
-/** What was written in a 1-on-1 chat. An active one stays scrolled to its newest message. */
+/** What was written in a 1-on-1 chat, and how it ended. An active one stays scrolled to its newest message. */
 export function Transcript({ chat }: { chat: MatchChat }) {
-  if (chat.messages.length === 0) return <Empty>Nothing written.</Empty>;
+  const ended = chat.seconds !== null;
   return (
-    <div className={`flex max-h-[60svh] overflow-y-auto p-4 ${chat.seconds === null ? "flex-col-reverse" : "flex-col"}`}>
-      <ol className="flex flex-col gap-2">
-        {chat.messages.map((message) => (
-          <li key={message.id} dir="auto" className="break-words whitespace-pre-wrap">
-            <span className="font-semibold">{message.author_name}</span> {message.body}
-          </li>
-        ))}
-      </ol>
+    <div className={`flex max-h-[60svh] overflow-y-auto ${ended ? "flex-col" : "flex-col-reverse"}`}>
+      {chat.messages.length === 0 ? (
+        <Empty>Nothing written.</Empty>
+      ) : (
+        <ol className="flex flex-col gap-2 p-4">
+          {chat.messages.map((message) => (
+            <li key={message.id} dir="auto" className="break-words whitespace-pre-wrap">
+              <span className="font-semibold">{message.author_name}</span> {message.body}
+            </li>
+          ))}
+        </ol>
+      )}
+      {ended && (
+        <div className="px-4 pb-4 text-center text-sm text-muted">
+          {chat.ending && <p className="break-words">{chat.ending}</p>}
+          <p>Conversation ended</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -70,6 +70,8 @@ export type MatchChat = {
   mode: MatchMode;
   began_at: string;
   seconds: number | null;
+  /** Such as "Mikki left". Null when it isn't known. */
+  ending: string | null;
   people: string[];
   messages: Pick<Message, "id" | "author_name" | "body">[];
 };
@@ -84,3 +86,6 @@ export type MatchDay = {
   messages: number;
   both_wrote: number;
 };
+
+/** How many messages each active chat has, by its id, and which reports are open. `at` is when it was asked for. */
+export type AdminNews = { at: number; chats: Record<string, number>; reports: Report["id"][] };

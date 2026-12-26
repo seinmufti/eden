@@ -20,7 +20,7 @@ export function chatReport(chats: MatchChat[]) {
     text: [
       `${count} since the last report, ${written.length} with messages.`,
       ...written.map((chat) =>
-        [chatTitle(chat), chatDetails(chat), "", ...chat.messages.map(({ author_name, body }) => `${author_name}: ${body}`)].join("\n"),
+        [chatTitle(chat), chatDetails(chat), "", ...chat.messages.map(({ author_name, body }) => `${author_name}: ${body}`), "", ...(chat.ending ? [chat.ending] : []), "Conversation ended"].join("\n"),
       ),
     ].join("\n\n----------\n\n"),
   };

@@ -1,13 +1,13 @@
 import Link from "next/link";
+import { ArchiveRow } from "@/components/ArchiveRow";
 import { Empty, Panel } from "@/components/Panel";
-import { Transcript } from "@/components/Transcript";
 import { requireAdmin } from "@/lib/admin";
-import { chatTitle, length, when } from "@/lib/chat-report";
 import { callAs } from "@/lib/db";
 import type { MatchChat } from "@/lib/types";
 
 /** How many chats past_chats gives at a time. */
 const PAGE = 50;
+const SORTS = ["newest", "longest", "shortest"] as const;
 
 /** The page before stays up until this one is ready. */
 export const instant = false;
@@ -15,70 +15,63 @@ export const instant = false;
 export default async function ArchivePage({ searchParams }: PageProps<"/admin/archive">) {
   const id = await requireAdmin();
   const search = await searchParams;
-  const before = Date.parse(String(search.before)) ? String(search.before) : undefined;
-  const chats = await callAs<MatchChat[]>(id, "past_chats", before ?? null);
-  const open = chats.find((chat) => chat.id === search.chat);
+  const sort = SORTS.find((name) => name === search.sort) ?? "newest";
+  const page = Math.min(Math.max(Math.trunc(Number(search.page)) || 1, 1), 10_000);
+  // Later pages carry on from the first one, whatever has ended in the meantime.
+  const until = page > 1 && Date.parse(String(search.until)) ? String(search.until) : new Date().toISOString();
+  const chats = await callAs<MatchChat[]>(id, "past_chats", sort, until, page);
+  const at = (number: number) => ({ ...(sort !== "newest" && { sort }), ...(number > 1 && { page: number, until }) });
+  const sorted = {
+    Started: sort === "newest" ? ("descending" as const) : undefined,
+    Length: ({ newest: undefined, longest: "descending", shortest: "ascending" } as const)[sort],
+  };
+  const sortBy = { Started: {}, Length: { sort: sort === "longest" ? "shortest" : "longest" } };
 
   return (
     <>
       <h1 className="text-2xl font-bold">Archive</h1>
-      <div className={`grid items-start gap-4 ${open ? "xl:grid-cols-[minmax(0,1fr)_26rem]" : ""}`}>
-        {open && (
-          <div className="min-w-0 xl:sticky xl:top-6 xl:order-last">
-            <Panel title={chatTitle(open)}>
-              <Transcript key={open.id} chat={open} />
-            </Panel>
+      <Panel title="Chats">
+        {chats.length === 0 ? (
+          <Empty>{page > 1 ? "Nothing more." : "None yet."}</Empty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm whitespace-nowrap tabular-nums">
+              <thead className="text-muted">
+                <tr>
+                  {(["People", "By", "Started", "Length", "Messages"] as const).map((column) => {
+                    const order = column === "Started" || column === "Length" ? sorted[column] : undefined;
+                    return (
+                      <th key={column} scope="col" aria-sort={order} className="px-4 py-2 font-semibold">
+                        {column === "Started" || column === "Length" ? (
+                          <Link href={{ pathname: "/admin/archive", query: sortBy[column] }} className={`hover:underline ${order ? "text-ink" : ""}`}>
+                            {column} <span aria-hidden>{order ? (order === "ascending" ? "↑" : "↓") : "↕"}</span>
+                          </Link>
+                        ) : (
+                          column
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-curb">
+                {chats.map((chat) => (
+                  <ArchiveRow key={chat.id} chat={chat} />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-        <Panel title="Chats">
-          {chats.length === 0 ? (
-            <Empty>{before ? "Nothing older." : "None yet."}</Empty>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm whitespace-nowrap tabular-nums">
-                <thead className="text-muted">
-                  <tr>
-                    {["People", "By", "Started", "Length", "Messages"].map((column) => (
-                      <th key={column} scope="col" className="px-4 py-2 font-semibold">
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-curb">
-                  {chats.map((chat) => (
-                    <tr key={chat.id} className={`relative hover:bg-pavement ${chat === open ? "bg-pavement" : ""}`}>
-                      <td className="px-4 py-2">
-                        <Link
-                          href={{ query: { ...(before && { before }), chat: chat.id } }}
-                          prefetch={false}
-                          aria-current={chat === open || undefined}
-                          className="font-semibold after:absolute after:inset-0"
-                        >
-                          {chatTitle(chat)}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2">{chat.mode === "voice" ? "Voice" : "Text"}</td>
-                      <td className="px-4 py-2">{when(chat.began_at)}</td>
-                      <td className="px-4 py-2">{length(chat.seconds ?? 0)}</td>
-                      <td className="px-4 py-2">{chat.messages.length}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-      </div>
+      </Panel>
       <nav aria-label="Archive pages" className="flex gap-6 font-semibold">
-        {before && (
-          <Link href="/admin/archive" className="hover:underline">
-            Newest
+        {page > 1 && (
+          <Link href={{ pathname: "/admin/archive", query: at(page - 1) }} className="hover:underline">
+            Previous
           </Link>
         )}
         {chats.length === PAGE && (
-          <Link href={{ query: { before: chats[PAGE - 1].began_at } }} className="hover:underline">
-            Older
+          <Link href={{ pathname: "/admin/archive", query: at(page + 1) }} className="hover:underline">
+            Next
           </Link>
         )}
       </nav>
