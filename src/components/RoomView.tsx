@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { call } from "@/lib/call";
 import type { Person } from "@/lib/types";
 import { useFriends } from "@/lib/useFriends";
 import { useRoom } from "@/lib/useRoom";
 import { useTabNotice } from "@/lib/useTabNotice";
 import { Face, roomColor } from "./Faces";
-import { ChatPanel } from "./ChatPanel";
+import { ChatPanel, type ChatHandle } from "./ChatPanel";
 import { FriendRequests } from "./FriendRequests";
 import { KickVote } from "./KickVote";
 import { PersonDialog } from "./PersonDialog";
@@ -46,6 +46,7 @@ export function RoomView({
   const [friendsBefore, setFriendsBefore] = useState<ReadonlySet<string> | null>(null);
   if (friends && !friendsBefore) setFriendsBefore(new Set(friends.friends.map(({ id }) => id)));
   const [person, setPerson] = useState<Person | null>(null);
+  const chat = useRef<ChatHandle>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [knowsBlocked, setKnowsBlocked] = useState(false);
 
@@ -73,11 +74,14 @@ export function RoomView({
     () => messages.filter((message) => !message.user_id || !blocked.has(message.user_id)),
     [messages, blocked],
   );
-  useTabNotice(visible, me, kind === "match");
+  useTabNotice(visible, me, kind === "match", connected);
   const others = members.filter(({ id }) => id !== me);
   // The public voice room is only for talking, and the public chat only for typing.
   const stage = kind === "public" && voice;
   const partner = kind === "match" ? others[0] : undefined;
+
+  // In a match there is nobody else it could be for.
+  const mentionable = kind === "public" && !stage && !ended ? others.filter(({ id }) => !blocked.has(id)) : [];
 
   const answer = ({ id }: Person, accept: boolean) => void act(accept ? "accept_friend" : "remove_friend", { user: id });
 
@@ -177,6 +181,8 @@ export function RoomView({
                 </p>
               )}
               <ChatPanel
+                ref={chat}
+                people={mentionable}
                 messages={visible}
                 unsent={unsent}
                 likes={likes}
@@ -215,6 +221,7 @@ export function RoomView({
           friendship={friendship(person.id)}
           canKick={kind === "public" && members.some(({ id }) => id === person.id)}
           onFriend={() => act("add_friend", { user: person.id, room: roomId })}
+          onMention={mentionable.some(({ id }) => id === person.id) ? () => chat.current?.mention(person) : undefined}
           onBlockedChange={(nowBlocked) => changeBlocked(person.id, nowBlocked)}
           onClose={() => setPerson(null)}
         />

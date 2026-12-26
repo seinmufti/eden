@@ -191,11 +191,11 @@ begin
     ),
     'messages', (
       select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from (
-        (select id, user_id, author_name, body, created_at from public.messages
+        (select id, user_id, author_name, body, created_at, mentions from public.messages
          where p_after is null and room_id = p_room
            and (user_id is null or user_id <> all (blocked_me)) order by id desc limit 100)
         union all
-        (select id, user_id, author_name, body, created_at from public.messages
+        (select id, user_id, author_name, body, created_at, mentions from public.messages
          where room_id = p_room and id > p_after
            and (user_id is null or user_id <> all (blocked_me)) order by id limit 200)
       ) x

@@ -114,3 +114,13 @@ it("counts votes that arrive together once each", async () => {
   const results = await Promise.allSettled(rest.map((who) => call(who, "vote_kick", room, id, true)));
   expect(results.filter((r) => r.status === "fulfilled" && r.value === target)).toHaveLength(1);
 });
+
+it("keeps mentions working beside a vote", async () => {
+  const { room, people } = await roomOf(3);
+  const [target, a, b] = people;
+  await call(a, "start_kick", room, target);
+  await call(a, "send_message", room, "hey @Person 2", [b]);
+  const { vote, messages } = await call<Sync & { messages: { mentions: { id: string }[] }[] }>(b, "room_sync", room, null);
+  expect(vote).not.toBeNull();
+  expect(messages.at(-1)!.mentions).toMatchObject([{ id: b }]);
+});

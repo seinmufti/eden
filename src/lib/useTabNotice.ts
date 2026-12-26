@@ -37,14 +37,14 @@ function show(notice: string | null) {
 }
 
 /** While Stroll is in a background tab, the tab says how many messages came in, or that a match was found. */
-export function useTabNotice(messages: Message[], me: string, isMatch: boolean) {
+export function useTabNotice(messages: Message[], me: string, isMatch: boolean, loaded: boolean) {
   // The newest message they have had on screen. In a match, all of them are new.
   const seen = useRef<number | null>(isMatch ? 0 : null);
   const seenMatch = useRef(!isMatch);
 
   useEffect(() => {
     const update = () => {
-      const newest = messages.at(-1)?.id ?? seen.current;
+      const newest = messages.at(-1)?.id ?? seen.current ?? (loaded ? 0 : null); // In an empty room, the first one is news.
       if (!document.hidden) {
         seen.current = newest;
         seenMatch.current = true;
@@ -52,14 +52,17 @@ export function useTabNotice(messages: Message[], me: string, isMatch: boolean) 
       }
       seen.current ??= newest; // What was said before they came isn't news.
       const since = seen.current ?? 0;
-      const count = messages.filter(({ id, user_id }) => id > since && user_id !== me).length;
-      if (count) show(count === 1 ? "(1) New message" : `(${count}) New messages`);
+      const news = messages.filter(({ id, user_id }) => id > since && user_id !== me);
+      const count = news.length;
+      const mention = news.findLast(({ mentions }) => mentions?.some(({ id }) => id === me));
+      if (mention) show(`${mention.author_name} mentioned you`);
+      else if (count) show(count === 1 ? "(1) New message" : `(${count}) New messages`);
       else show(seenMatch.current ? null : "Someone's here!");
     };
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, [messages, me]);
+  }, [messages, me, loaded]);
 
   useEffect(() => () => show(null), []);
 }
