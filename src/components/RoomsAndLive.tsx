@@ -38,10 +38,10 @@ function MeetButton({ mode }: { mode: MatchMode }) {
   return (
     <Link
       href={`/meet?by=${mode}`}
-      className="group flex min-h-24 flex-1 items-center gap-4 overflow-hidden rounded-2xl bg-night px-5 py-3 text-white transition-colors hover:bg-night-soft sm:min-h-[min(11rem,24svh)] sm:px-6 lg:px-8"
+      className="group flex min-h-24 flex-1 items-center gap-4 overflow-hidden rounded-2xl bg-night px-5 py-3 text-white transition-colors hover:bg-night-soft sm:min-h-[min(11rem,24svh)] sm:px-6 xl:px-8"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className="text-2xl leading-tight font-extrabold lg:text-[min(2.25rem,8svh)]">
+        <span className="text-2xl leading-tight font-extrabold xl:text-[min(1.875rem,8svh)]">
           Meet someone <span className="whitespace-nowrap">by {mode}</span>
         </span>
         <Icon className={`size-6 shrink-0 ${voice ? "text-mint" : "text-pink"}`} />
@@ -49,7 +49,7 @@ function MeetButton({ mode }: { mode: MatchMode }) {
       <Face
         name={voice ? "mint826" : "pink6027"}
         left={!voice}
-        className="size-16 transition-[scale] duration-300 group-hover:scale-110 sm:size-[min(5.5rem,15svh)] lg:size-[min(7.5rem,17svh)]"
+        className="size-16 transition-[scale] duration-300 group-hover:scale-110 sm:size-[min(5.5rem,15svh)] xl:size-[min(7.5rem,17svh)]"
       />
     </Link>
   );

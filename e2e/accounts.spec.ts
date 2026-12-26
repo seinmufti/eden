@@ -101,7 +101,7 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await expect(cedar.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await ash.reload();
   await expect(ash.getByText("Log out")).toBeVisible();
-  await expect(ash.getByRole("region", { name: "Friends" })).toHaveCount(0);
+  await expect(ash.getByRole("region", { name: "Friends" }).getByText("No friends yet.")).toBeVisible();
   await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
 
   await here(ash).getByRole("button", { name: names[1] }).click();
@@ -117,7 +117,15 @@ test("guests register for a username, then become friends", async ({ guest, brow
   const friends = ash.getByRole("region", { name: "Friends" });
   await expect(friends.getByText(names[1])).toBeVisible();
   await expect(friends.getByRole("link", { name: "Greenhouse" })).toBeVisible();
+  // On the right of the rooms.
+  const [list, rooms] = [await friends.boundingBox(), await ash.getByRole("region", { name: "Rooms" }).boundingBox()];
+  expect(list!.x).toBeGreaterThan(rooms!.x + rooms!.width);
   await ash.screenshot({ path: "test-results/friends.png", fullPage: true });
+  await ash.setViewportSize({ width: 1024, height: 768 });
+  await ash.screenshot({ path: "test-results/friends-1024.png", fullPage: true });
+  await ash.setViewportSize({ width: 390, height: 844 });
+  await ash.screenshot({ path: "test-results/friends-phone.png", fullPage: true });
+  await ash.setViewportSize({ width: 1280, height: 720 });
 
   // The friend is still there after logging in somewhere else.
   const elsewhere = await browser.newContext();
@@ -135,7 +143,7 @@ test("guests register for a username, then become friends", async ({ guest, brow
   await expect(phone.getByRole("region", { name: "Friends" }).getByText(names[0])).toBeVisible();
   await phone.getByRole("button", { name: `Remove ${names[0]}` }).click();
   await phone.getByRole("button", { name: `Really remove ${names[0]}` }).click();
-  await expect(phone.getByRole("region", { name: "Friends" })).toHaveCount(0);
+  await expect(phone.getByRole("region", { name: "Friends" }).getByText("No friends yet.")).toBeVisible();
   await phone.getByRole("button", { name: "Log out" }).click();
   await expect(phone.getByRole("button", { name: "Start strolling" })).toBeVisible();
   await logIn(phone, names[1]);

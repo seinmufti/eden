@@ -126,8 +126,12 @@ async function HomeContent() {
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-7 px-4 py-5 sm:gap-8 sm:px-8 sm:py-[min(2.25rem,4svh)]">
-        <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
-        {accounts !== "off" && <FriendsList guest={accounts === "guest"} />}
+        <div className="flex flex-col gap-7 sm:gap-8 lg:flex-row lg:items-start">
+          <div className="min-w-0 lg:flex-1">
+            <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
+          </div>
+          {accounts !== "off" && <FriendsList guest={accounts === "guest"} />}
+        </div>
         {blocked.length > 0 && <BlockedPeople people={blocked} />}
       </main>
     </>
