@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { EMOJIS, onlyEmojis } from "@/lib/emojis";
 import { Face } from "./Faces";
 import { HeartIcon, SmileIcon } from "./icons";
-import type { Like, Message, Person } from "@/lib/types";
+import type { Like, Message, Person, Unsent } from "@/lib/types";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -24,34 +24,39 @@ function typingLabel(names: string[]) {
 
 const LONGEST = 2000;
 const DOUBLE_MS = 350;
+const NONE_UNSENT: Unsent[] = [];
 
 export function ChatPanel({
   messages,
+  unsent = NONE_UNSENT,
   likes,
   me,
   closed,
   empty,
   typing,
   onSend,
+  onResend,
+  onDiscard,
   onLike,
   onTyping,
   onPerson,
 }: {
   messages: Message[];
+  unsent?: Unsent[];
   likes: ReadonlyMap<number, Like>;
   me: string;
   closed: boolean;
   empty: string;
   /** Names of the others who are typing. */
   typing: string[];
-  onSend: (body: string) => Promise<string | null>;
+  onSend: (body: string) => void;
+  onResend?: (message: Unsent) => void;
+  onDiscard?: (message: Unsent) => void;
   onLike: (message: number, liked: boolean) => void;
   onTyping: (typing: boolean) => void;
   onPerson: (person: Person) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -61,20 +66,16 @@ export function ChatPanel({
 
   useEffect(() => {
     if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages, picking]);
+  }, [messages, unsent, picking]);
 
-  async function submit() {
+  function submit() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if (!body) return;
     // Ready for the next message, also after pressing Send. With the emojis open on a phone, the keyboard stays away.
     if (!picking || !matchMedia("(pointer: coarse)").matches) box.current?.focus();
-    setSending(true);
     atBottom.current = true;
-    const problem = await onSend(body).catch(() => "Not sent. Check your connection and try again.");
-    setError(problem);
-    // Keep anything typed while the message was on its way.
-    if (!problem) setDraft((current) => (current === draft ? "" : current));
-    setSending(false);
+    setDraft("");
+    onSend(body);
   }
 
   /** Two quick taps or clicks on a message. Not every phone reports those as a double click. */
@@ -105,8 +106,10 @@ export function ChatPanel({
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    void submit();
+    submit();
   }
+
+  const shown: (Message & { problem?: string | null })[] = [...messages, ...unsent];
 
   return (
     <section aria-label="Chat" className="flex min-h-0 flex-1 flex-col">
@@ -121,18 +124,18 @@ export function ChatPanel({
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
-          {messages.length === 0 && <p className="text-muted">{empty}</p>}
-          {messages.map((message, index) => {
+          {shown.length === 0 && <p className="text-muted">{empty}</p>}
+          {shown.map((message, index) => {
             const like = likes.get(message.id);
             const canLike = !closed && message.user_id !== me;
             return (
               <div
                 key={message.id}
                 className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
-                  startsGroup(message, messages[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
+                  startsGroup(message, shown[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
                 }`}
               >
-                {startsGroup(message, messages[index - 1]) && (
+                {startsGroup(message, shown[index - 1]) && (
                   <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
                     {message.user_id && message.user_id !== me ? (
                       <button
@@ -159,7 +162,7 @@ export function ChatPanel({
                     onClick={canLike ? (event) => tap(message.id, event.timeStamp) : undefined}
                     // A double click likes it, rather than selecting a word.
                     onMouseDown={canLike ? (event) => event.detail > 1 && event.preventDefault() : undefined}
-                    className={`max-w-[min(85%,65ch)] min-w-0 touch-manipulation rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${onlyEmojis(message.body) ? "pt-2.5 pb-0.5 text-4xl" : ""} ${
+                    className={`max-w-[min(85%,65ch)] min-w-0 touch-manipulation rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${onlyEmojis(message.body) ? "pt-2.5 pb-0.5 text-4xl" : ""} ${message.problem === null ? "opacity-60" : ""} ${
                       message.user_id === me ? "bg-mint" : "bg-paper"
                     }`}
                   >
@@ -185,6 +188,22 @@ export function ChatPanel({
                     )
                   )}
                 </div>
+                {message.problem && (
+                  <p role="alert" className="mt-1 max-w-[85%] text-right text-sm text-alert">
+                    Not sent. {message.problem}
+                    {!closed && (
+                      <>
+                        {" "}
+                        <button onClick={() => onResend?.(message as Unsent)} className="font-semibold underline">
+                          Try again
+                        </button>{" "}
+                        <button onClick={() => onDiscard?.(message as Unsent)} className="font-semibold underline">
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -196,18 +215,13 @@ export function ChatPanel({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void submit();
+            submit();
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") setPicking(false);
           }}
           className="mx-auto w-full max-w-4xl p-3 pt-1 sm:px-6 sm:pb-6"
         >
-          {error && (
-            <p role="alert" className="mb-2 text-alert">
-              {error}
-            </p>
-          )}
           {picking && (
             <div
               id="emojis"
@@ -262,7 +276,7 @@ export function ChatPanel({
               className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-line bg-paper px-3.5 py-2.5 placeholder:text-muted"
             />
             <button
-              disabled={!draft.trim() || sending}
+              disabled={!draft.trim()}
               className="h-11 rounded-lg bg-night px-4 font-bold text-white hover:bg-night-soft disabled:bg-curb disabled:text-muted"
             >
               Send

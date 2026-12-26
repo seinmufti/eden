@@ -5,11 +5,17 @@ import { BASE_PATH } from "./base-path";
 import { call, callOnClose } from "./call";
 import { explain } from "./errors";
 import { every } from "./ticker";
-import type { Like, Member, Message } from "./types";
+import type { Like, Member, Message, Unsent } from "./types";
 
 const SYNC_MS = 2_000;
+const LIVELY_SYNC_MS = 700; // While people are talking.
+const LIVELY_MS = 30_000;
 const HIDDEN_SYNC_MS = 10_000;
 const KEEP_MESSAGES = 300;
+// One request that never comes back would otherwise hold up everything after it.
+const SYNC_GIVE_UP_MS = 8_000;
+const SEND_GIVE_UP_MS = 20_000;
+const TYPING_GIVE_UP_MS = 3_000;
 const TYPING_REPEAT_MS = 3_000; // The database forgets after six seconds.
 
 type Sync = { ended: boolean; members: Member[]; messages: Message[]; likes: Like[] };
@@ -30,8 +36,9 @@ function merge(current: Message[], incoming: Message[]) {
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-KEEP_MESSAGES);
 }
 
-export function useRoom(room: string, kind: "public" | "match") {
+export function useRoom(room: string, kind: "public" | "match", me: string) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [unsent, setUnsent] = useState<Unsent[]>([]);
   const [likes, setLikes] = useState<ReadonlyMap<number, Like>>(new Map());
   const [members, setMembers] = useState<Member[]>([]);
   const [connected, setConnected] = useState(false);
@@ -41,6 +48,14 @@ export function useRoom(room: string, kind: "public" | "match") {
   // When we last said we were typing (0 for not typing), and that request.
   const typingSince = useRef(0);
   const typingCall = useRef<Promise<unknown>>(Promise.resolve());
+
+  // When anyone last wrote or typed.
+  const livelyAt = useRef(0);
+
+  // Our own saved messages. A sync can bring one before the answer to sending it does.
+  const saved = useRef(new Set<number>());
+  const lastUnsent = useRef(0);
+  const sendCall = useRef<Promise<unknown>>(Promise.resolve());
 
   // Goes up when a like of ours starts and ends, so a sync from before it can't undo it on screen.
   const likeChanges = useRef(0);
@@ -59,7 +74,7 @@ export function useRoom(room: string, kind: "public" | "match") {
       clearTimeout(timer);
       syncing = true;
       const changes = likeChanges.current;
-      const { data, error } = await call<Sync>("room_sync", { room, after });
+      const { data, error } = await call<Sync>("room_sync", { room, after }, SYNC_GIVE_UP_MS);
       syncing = false;
       if (stopped) return;
       if (error === "not_active") return location.assign(BASE_PATH || "/");
@@ -71,6 +86,15 @@ export function useRoom(room: string, kind: "public" | "match") {
       setConnected(!error || error === "not_member");
       if (data) {
         after = data.messages.at(-1)?.id ?? after;
+        if (data.messages.length > 0 || data.members.some(({ id, typing }) => typing && id !== me)) livelyAt.current = Date.now();
+        for (const { id, user_id, body } of data.messages) {
+          if (user_id !== me || saved.current.has(id)) continue;
+          saved.current.add(id);
+          setUnsent((current) => {
+            const same = current.findIndex((message) => message.body === body);
+            return same < 0 ? current : current.filter((_, index) => index !== same);
+          });
+        }
         setMessages((current) => merge(current, data.messages));
         if (changes === likeChanges.current) setLikes(new Map(data.likes.map((like) => [like.id, like])));
         setMembers(data.members);
@@ -78,7 +102,8 @@ export function useRoom(room: string, kind: "public" | "match") {
         open = !data.ended;
         if (data.ended) return; // Nothing more can happen in here.
       }
-      timer = setTimeout(sync, document.hidden ? HIDDEN_SYNC_MS : SYNC_MS);
+      const lively = Date.now() - livelyAt.current < LIVELY_MS;
+      timer = setTimeout(sync, document.hidden ? HIDDEN_SYNC_MS : lively ? LIVELY_SYNC_MS : SYNC_MS);
     }
 
     void inOrder(async () => {
@@ -108,21 +133,22 @@ export function useRoom(room: string, kind: "public" | "match") {
       // Matches are ended on purpose, by the Next and Stop buttons.
       if (kind === "public") void inOrder(() => call("leave_room", { room }));
     };
-  }, [room, kind]);
+  }, [room, kind, me]);
 
   const setTyping = useCallback(
     (typing: boolean) => {
       if (typing ? Date.now() - typingSince.current < TYPING_REPEAT_MS : !typingSince.current) return;
       typingSince.current = typing ? Date.now() : 0;
-      typingCall.current = typingCall.current.then(() => call("set_typing", { room, typing }));
+      if (typing) livelyAt.current = Date.now();
+      typingCall.current = typingCall.current.then(() => call("set_typing", { room, typing }, TYPING_GIVE_UP_MS));
     },
     [room],
   );
 
   /** Returns what went wrong, or null once sent. */
-  const send = useCallback(
-    async (body: string) => {
-      const attempt = () => call<Message>("send_message", { room, body });
+  const deliver = useCallback(
+    async ({ id, body }: Unsent) => {
+      const attempt = () => call<Message>("send_message", { room, body }, SEND_GIVE_UP_MS);
       // Sending clears "typing", so it has to arrive after it.
       typingSince.current = 0;
       await typingCall.current;
@@ -134,11 +160,45 @@ export function useRoom(room: string, kind: "public" | "match") {
       }
       const { data, error } = result;
       if (error !== null) return explain(error);
+      saved.current.add(data.id);
+      livelyAt.current = Date.now();
       setMessages((current) => merge(current, [data]));
+      setUnsent((current) => current.filter((message) => message.id !== id));
       return null;
     },
     [room, kind],
   );
+
+  /** One at a time, so they arrive in the order they were written. */
+  const queue = useCallback(
+    (message: Unsent) => {
+      sendCall.current = sendCall.current.then(async () => {
+        const problem = await deliver(message);
+        if (problem) setUnsent((current) => current.map((other) => (other.id === message.id ? { ...other, problem } : other)));
+      });
+    },
+    [deliver],
+  );
+
+  /** Shows at once, and says so on the message if it fails. */
+  const send = useCallback(
+    (body: string) => {
+      const message = { id: --lastUnsent.current, user_id: me, author_name: "", body, created_at: new Date().toISOString(), problem: null };
+      setUnsent((current) => [...current, message]);
+      queue(message);
+    },
+    [me, queue],
+  );
+
+  const resend = useCallback(
+    (message: Unsent) => {
+      setUnsent((current) => current.map((other) => (other.id === message.id ? { ...other, problem: null } : other)));
+      queue(message);
+    },
+    [queue],
+  );
+
+  const discard = useCallback((message: Unsent) => setUnsent((current) => current.filter(({ id }) => id !== message.id)), []);
 
   /** Shows at once. If it fails, the next sync puts it back. */
   const like = useCallback(
@@ -155,5 +215,5 @@ export function useRoom(room: string, kind: "public" | "match") {
     [room],
   );
 
-  return { messages, likes, like, members, connected, ended, problem, send, setTyping };
+  return { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping };
 }

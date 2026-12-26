@@ -2,13 +2,14 @@ import { BASE_PATH } from "./base-path";
 
 type Result<T> = { data: T; error: null } | { data: null; error: string };
 
-/** Runs one of the actions listed in src/app/api/call/route.ts. */
-export async function call<T = null>(fn: string, args: Record<string, unknown> = {}): Promise<Result<T>> {
+/** Runs one of the actions listed in src/app/api/call/route.ts. Give it `giveUpMs` to count no answer by then as offline. */
+export async function call<T = null>(fn: string, args: Record<string, unknown> = {}, giveUpMs?: number): Promise<Result<T>> {
   try {
     const response = await fetch(`${BASE_PATH}/api/call`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fn, args }),
+      signal: giveUpMs ? AbortSignal.timeout(giveUpMs) : undefined,
     });
     return (await response.json()) as Result<T>;
   } catch {

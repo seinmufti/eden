@@ -39,7 +39,7 @@ export function RoomView({
   actions?: ReactNode;
   whenEnded?: ReactNode;
 }) {
-  const { messages, likes, like, members, connected, ended, problem, send, setTyping } = useRoom(roomId, kind);
+  const { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping } = useRoom(roomId, kind, me);
   const { friends, act } = useFriends(accounts !== "off");
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
@@ -171,6 +171,7 @@ export function RoomView({
             )}
             <ChatPanel
               messages={visible}
+              unsent={unsent}
               likes={likes}
               onLike={like}
               me={me}
@@ -178,6 +179,8 @@ export function RoomView({
               empty={kind === "match" ? "You're both here. Say hello." : "It's quiet. Say something to start."}
               typing={others.filter(({ id, typing }) => typing && !blocked.has(id)).map(({ nickname }) => nickname)}
               onSend={send}
+              onResend={resend}
+              onDiscard={discard}
               onTyping={setTyping}
               onPerson={setPerson}
             />

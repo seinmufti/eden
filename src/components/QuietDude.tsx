@@ -17,10 +17,9 @@ export function QuietDude({ me, voice, actions }: { me: string; voice: boolean; 
   const [messages, setMessages] = useState<Message[]>([]);
   const lastId = useRef(0);
 
-  async function keep(body: string) {
+  function keep(body: string) {
     const id = ++lastId.current;
     setMessages((current) => [...current, { id, user_id: me, author_name: "You", body, created_at: new Date().toISOString() }]);
-    return null;
   }
 
   return (

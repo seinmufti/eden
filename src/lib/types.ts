@@ -11,6 +11,9 @@ export type Message = {
   created_at: string;
 };
 
+/** One of ours that isn't saved yet, so its id is a made-up one below zero. `problem` is why it failed. */
+export type Unsent = Message & { problem: string | null };
+
 /** How many people like a message, and whether we do. */
 export type Like = { id: number; count: number; mine: boolean };
 

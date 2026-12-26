@@ -209,3 +209,68 @@ test("a background tab says how many messages came in", async ({ guest }) => {
   expect(await icon()).toBe(plain);
   await expect(ash).toHaveTitle("Stroll");
 });
+
+test("a message shows at once, in order, and can be sent again if it fails", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  await expect(birch.getByText("2 here")).toBeVisible();
+  const mine = (text: string) => ash.getByRole("log").getByText(text, { exact: true });
+
+  // The answers are slow, but the messages do get there.
+  await ash.route("**/api/call", async (route) => {
+    if (route.request().postDataJSON().fn !== "send_message") return route.continue();
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 3_000));
+    await route.fulfill({ response });
+  });
+  for (const text of ["same", "same", "last"]) await say(ash, text);
+  await expect(mine("last")).toBeVisible({ timeout: 1_000 });
+  await expect(ash.getByLabel("Message", { exact: true })).toHaveValue("");
+  await expect(birch.getByText("last", { exact: true })).toBeVisible();
+  await ash.waitForTimeout(3_500);
+  for (const page of [ash, birch]) await expect(page.getByRole("log").locator("p[dir]")).toHaveText(["same", "same", "last"]);
+  await ash.unroute("**/api/call");
+
+  await ash.route("**/api/call", (route) =>
+    route.request().postDataJSON().fn === "send_message" ? route.abort() : route.continue(),
+  );
+  await say(ash, "lost");
+  await expect(ash.getByText("Not sent.")).toBeVisible();
+  await ash.screenshot({ path: "test-results/not-sent.png" });
+  await ash.unroute("**/api/call");
+  await ash.getByRole("button", { name: "Try again" }).click();
+  await expect(birch.getByText("lost", { exact: true })).toBeVisible();
+  await expect(ash.getByText("Not sent.")).toHaveCount(0);
+  await expect(mine("lost")).toHaveCount(1);
+});
+
+test("one check that gets stuck does not freeze the chat", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
+  await expect(birch.getByText("2 here")).toBeVisible();
+  let stuck = false;
+  await birch.route("**/api/call", (route) => {
+    if (stuck || route.request().postDataJSON().fn !== "room_sync") return route.continue();
+    stuck = true; // Never answered.
+  });
+  await expect.poll(() => stuck).toBe(true);
+  await say(ash, "still there?");
+  await expect(birch.getByText("still there?", { exact: true })).toBeVisible();
+});
+
+test("messages between people who are chatting arrive quickly", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /The Porch/ }).click();
+  await expect(birch.getByText("2 here")).toBeVisible();
+  await say(ash, "warm up");
+  await expect(birch.getByText("warm up", { exact: true })).toBeVisible();
+  const took: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const began = Date.now();
+    await say(ash, `quick ${i}`);
+    await birch.getByText(`quick ${i}`, { exact: true }).waitFor();
+    took.push(Date.now() - began);
+  }
+  console.log("Arrived after (ms):", took.join(", "));
+  expect(took.sort((a, b) => a - b)[2]).toBeLessThan(1_500);
+});
