@@ -180,6 +180,7 @@ export function RoomView({
               requests={friends?.requests}
               onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
               newFriends={friends?.friends.filter(({ id }) => friendsBefore && !friendsBefore.has(id))}
+              guest={connected && !ended && (friends?.guest ?? accounts === "guest")}
             />
             {ended && (
               <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">

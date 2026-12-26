@@ -31,7 +31,18 @@ export function Entrance({ email, nickname }: { email: boolean; nickname?: strin
           </button>
         ))}
       </div>
-      {way === "guest" && <EntryForm />}
+      {way === "guest" && (
+        <>
+          <EntryForm />
+          <p className="text-center text-sm text-balance text-muted">
+            You can add friends as a guest. To keep them if you log out or clear your cookies,{" "}
+            <button onClick={() => setWay("register")} className="underline">
+              create an account
+            </button>
+            .
+          </p>
+        </>
+      )}
       {way === "register" && <EmailForm key="register" title="Create a new account" nickname={nickname} />}
       {way === "login" &&
         (forgot ? <EmailForm key="forgot" title="Reset your password" /> : <LoginForm onForgot={() => setForgot(true)} />)}

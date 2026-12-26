@@ -156,6 +156,7 @@ export function Meet({
       <QuietDude
         me={me}
         voice={mode === "voice"}
+        guest={accounts === "guest"}
         actions={
           <div className="flex gap-2">
             <Link href="/" className={`${quiet} flex items-center`} onClick={leave}>

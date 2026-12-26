@@ -226,6 +226,7 @@ test("a quiet bot keeps someone company, once, until a real person turns up", as
   await expect(searching).toBeVisible();
   await expect(bot).toBeVisible();
   await expect(ash.getByText("Still looking for someone…")).toBeVisible();
+  await expect(ash.getByRole("log").getByText("You can add friends as a guest.")).toBeVisible();
   await say(ash, "anyone there?");
   await expect(ash.getByText("anyone there?")).toBeVisible();
   await ash.screenshot({ path: "test-results/quiet-dude.png" });
@@ -259,6 +260,7 @@ test("a guest who makes a friend in a match can register without leaving it", as
   await dill.getByRole("button", { name: "Add friend" }).click();
   await dill.getByRole("button", { name: "Cancel" }).click();
   const request = elm.getByRole("log").getByRole("list", { name: "Friend requests" });
+  for (const page of [dill, elm]) await expect(page.getByRole("log").getByText("You can add friends as a guest.")).toBeVisible();
   await expect(request.getByText("Dill wants to be friends")).toBeVisible({ timeout: 5_000 });
   await elm.setViewportSize({ width: 375, height: 700 });
   await elm.screenshot({ path: "test-results/request-in-chat.png" });

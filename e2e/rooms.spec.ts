@@ -14,6 +14,10 @@ test("two people talk in a room and see each other come and go", async ({ guest,
   await expect(outside.getByText("Bump into someone new.")).toBeVisible();
   await expect(outside.getByText(/online/)).toHaveCount(0);
   await outside.screenshot({ path: "test-results/front.png" });
+  await expect(outside.getByText("You can add friends as a guest.")).toBeVisible();
+  await outside.getByRole("button", { name: "create an account" }).click();
+  await expect(outside.getByRole("heading", { name: "Create a new account" })).toBeVisible();
+  await outside.getByRole("button", { name: "Guest", exact: true }).click();
   await outside.setViewportSize({ width: 375, height: 667 });
   await outside.screenshot({ path: "test-results/front-phone.png" });
   await outside.context().close();
@@ -273,4 +277,24 @@ test("messages between people who are chatting arrive quickly", async ({ guest }
   }
   console.log("Arrived after (ms):", took.join(", "));
   expect(took.sort((a, b) => a - b)[2]).toBeLessThan(1_500);
+});
+
+test("guests are told now and then that an account keeps their friends", async ({ guest }) => {
+  const ash = await guest("Ash");
+  await ash.clock.install();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  const chat = ash.getByRole("log");
+  const tip = chat.getByText("You can add friends as a guest.");
+  await expect(tip).toBeVisible();
+  await expect(tip.getByRole("link", { name: "create an account" })).toHaveAttribute("href", "/register");
+  await say(ash, "Anyone here?");
+  await expect(chat.getByText("Anyone here?")).toBeVisible();
+  const tipIsLast = async () => (await tip.boundingBox())!.y > (await chat.getByText("Anyone here?").boundingBox())!.y;
+  expect(await tipIsLast()).toBe(false);
+  await ash.waitForTimeout(3_000); // Until the message is saved.
+  await ash.clock.fastForward("10:00");
+  await expect.poll(tipIsLast).toBe(true);
+  await expect(tip).toHaveCount(1);
+  await ash.setViewportSize({ width: 375, height: 700 });
+  await ash.screenshot({ path: "test-results/guest-tip.png" });
 });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { EMOJIS, onlyEmojis } from "@/lib/emojis";
 import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
@@ -25,9 +26,23 @@ function typingLabel(names: string[]) {
 
 const LONGEST = 2000;
 const DOUBLE_MS = 350;
+const TIP_EVERY_MS = 10 * 60_000;
 const NONE_UNSENT: Unsent[] = [];
 const NOBODY: Person[] = [];
 const nothing = () => {};
+
+function GuestTip() {
+  return (
+    <p className="mt-3.5 text-center text-sm text-balance text-muted first:mt-0">
+      You can add friends as a guest. To keep them if you log out or clear your cookies,{" "}
+      {/* In a new tab, because leaving the page would end the conversation. */}
+      <Link href="/register" target="_blank" className="underline">
+        create an account
+      </Link>
+      .
+    </p>
+  );
+}
 
 export function ChatPanel({
   messages,
@@ -46,6 +61,7 @@ export function ChatPanel({
   requests = NOBODY,
   onAnswer = nothing,
   newFriends = NOBODY,
+  guest = false,
 }: {
   messages: Message[];
   unsent?: Unsent[];
@@ -66,18 +82,30 @@ export function ChatPanel({
   onAnswer?: (person: Person, accept: boolean) => void;
   /** People who became friends during this chat. */
   newFriends?: Person[];
+  /** Shows the tip about accounts. Turn it on once the messages have loaded. */
+  guest?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [picking, setPicking] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const atBottom = useRef(true);
+  // The message the tip is under, or 0 for the top. It moves down to the newest one now and then.
+  const [tipUnder, setTipUnder] = useState<number | null>(null);
+  const newest = messages.at(-1)?.id ?? 0;
+  if (guest && tipUnder === null) setTipUnder(newest);
+  const moveTip = useEffectEvent(() => setTipUnder(newest));
+  useEffect(() => {
+    if (!guest) return;
+    const timer = setInterval(() => moveTip(), TIP_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [guest]);
   const lastTap = useRef({ id: 0, at: 0 });
   const caret = useRef([0, 0]); // Where the next emoji goes.
 
   useEffect(() => {
     if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages, unsent, picking, requests.length, newFriends.length]);
+  }, [messages, unsent, picking, requests.length, newFriends.length, guest, tipUnder]);
 
   function submit() {
     const body = draft.trim();
@@ -136,86 +164,89 @@ export function ChatPanel({
       >
         <div className="mx-auto w-full max-w-4xl px-4 py-4 sm:px-6 sm:py-6">
           {shown.length === 0 && <p className="text-muted">{empty}</p>}
+          {guest && tipUnder === 0 && <GuestTip />}
           {shown.map((message, index) => {
             const like = likes.get(message.id);
             const canLike = !closed && message.user_id !== me;
             return (
-              <div
-                key={message.id}
-                className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
-                  startsGroup(message, shown[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
-                }`}
-              >
-                {startsGroup(message, shown[index - 1]) && (
-                  <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
-                    {message.user_id && message.user_id !== me ? (
+              <Fragment key={message.id}>
+                <div
+                  className={`flex flex-col ${message.user_id === me ? "items-end" : "items-start"} ${
+                    startsGroup(message, shown[index - 1]) ? "mt-3.5 first:mt-0" : "mt-1"
+                  }`}
+                >
+                  {startsGroup(message, shown[index - 1]) && (
+                    <p className="mb-1 flex max-w-full items-center gap-2 text-sm">
+                      {message.user_id && message.user_id !== me ? (
+                        <button
+                          onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
+                          className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
+                        >
+                          <Face name={message.author_name} className="size-6" />
+                          <span className="truncate">{message.author_name}</span>
+                        </button>
+                      ) : (
+                        <span className="flex min-w-0 items-center gap-2 font-semibold">
+                          {message.user_id !== me && <Face name={message.author_name} className="size-6" />}
+                          <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
+                        </span>
+                      )}
+                      <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
+                        {time(message.created_at)}
+                      </time>
+                    </p>
+                  )}
+                  <div className={`flex w-full items-center gap-0.5 ${message.user_id === me ? "flex-row-reverse" : ""}`}>
+                    <p
+                      dir="auto"
+                      onClick={canLike ? (event) => tap(message.id, event.timeStamp) : undefined}
+                      // A double click likes it, rather than selecting a word.
+                      onMouseDown={canLike ? (event) => event.detail > 1 && event.preventDefault() : undefined}
+                      className={`max-w-[min(85%,65ch)] min-w-0 touch-manipulation rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${onlyEmojis(message.body) ? "pt-2.5 pb-0.5 text-4xl" : ""} ${message.problem === null ? "opacity-60" : ""} ${
+                        message.user_id === me ? "bg-mint" : "bg-paper"
+                      }`}
+                    >
+                      {message.body}
+                    </p>
+                    {canLike ? (
                       <button
-                        onClick={() => onPerson({ id: message.user_id!, nickname: message.author_name })}
-                        className="flex min-w-0 items-center gap-2 font-semibold hover:underline"
+                        aria-label={like?.count ? `Like (${like.count})` : "Like"}
+                        aria-pressed={like?.mine ?? false}
+                        onClick={() => onLike(message.id, !like?.mine)}
+                        className={`flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-sm hover:text-like ${like?.mine ? "text-like" : "text-line"}`}
                       >
-                        <Face name={message.author_name} className="size-6" />
-                        <span className="truncate">{message.author_name}</span>
+                        <HeartIcon filled={like?.mine} className="size-4.5" />
+                        {like && like.count > 0 && <span>{like.count}</span>}
                       </button>
                     ) : (
-                      <span className="flex min-w-0 items-center gap-2 font-semibold">
-                        {message.user_id !== me && <Face name={message.author_name} className="size-6" />}
-                        <span className="truncate">{message.user_id === me ? "You" : message.author_name}</span>
-                      </span>
+                      like &&
+                      like.count > 0 && (
+                        <span role="img" aria-label={like.count === 1 ? "1 like" : `${like.count} likes`} className="flex shrink-0 items-center gap-1 px-1.5 text-sm text-like">
+                          <HeartIcon filled className="size-4.5" />
+                          {like.count}
+                        </span>
+                      )
                     )}
-                    <time dateTime={message.created_at} className="shrink-0 text-xs text-muted">
-                      {time(message.created_at)}
-                    </time>
-                  </p>
-                )}
-                <div className={`flex w-full items-center gap-0.5 ${message.user_id === me ? "flex-row-reverse" : ""}`}>
-                  <p
-                    dir="auto"
-                    onClick={canLike ? (event) => tap(message.id, event.timeStamp) : undefined}
-                    // A double click likes it, rather than selecting a word.
-                    onMouseDown={canLike ? (event) => event.detail > 1 && event.preventDefault() : undefined}
-                    className={`max-w-[min(85%,65ch)] min-w-0 touch-manipulation rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${onlyEmojis(message.body) ? "pt-2.5 pb-0.5 text-4xl" : ""} ${message.problem === null ? "opacity-60" : ""} ${
-                      message.user_id === me ? "bg-mint" : "bg-paper"
-                    }`}
-                  >
-                    {message.body}
-                  </p>
-                  {canLike ? (
-                    <button
-                      aria-label={like?.count ? `Like (${like.count})` : "Like"}
-                      aria-pressed={like?.mine ?? false}
-                      onClick={() => onLike(message.id, !like?.mine)}
-                      className={`flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-sm hover:text-like ${like?.mine ? "text-like" : "text-line"}`}
-                    >
-                      <HeartIcon filled={like?.mine} className="size-4.5" />
-                      {like && like.count > 0 && <span>{like.count}</span>}
-                    </button>
-                  ) : (
-                    like &&
-                    like.count > 0 && (
-                      <span role="img" aria-label={like.count === 1 ? "1 like" : `${like.count} likes`} className="flex shrink-0 items-center gap-1 px-1.5 text-sm text-like">
-                        <HeartIcon filled className="size-4.5" />
-                        {like.count}
-                      </span>
-                    )
+                  </div>
+                  {message.problem && (
+                    <p role="alert" className="mt-1 max-w-[85%] text-right text-sm text-alert">
+                      Not sent. {message.problem}
+                      {!closed && (
+                        <>
+                          {" "}
+                          <button onClick={() => onResend?.(message as Unsent)} className="font-semibold underline">
+                            Try again
+                          </button>{" "}
+                          <button onClick={() => onDiscard?.(message as Unsent)} className="font-semibold underline">
+                            Remove
+                          </button>
+                        </>
+                      )}
+                    </p>
                   )}
                 </div>
-                {message.problem && (
-                  <p role="alert" className="mt-1 max-w-[85%] text-right text-sm text-alert">
-                    Not sent. {message.problem}
-                    {!closed && (
-                      <>
-                        {" "}
-                        <button onClick={() => onResend?.(message as Unsent)} className="font-semibold underline">
-                          Try again
-                        </button>{" "}
-                        <button onClick={() => onDiscard?.(message as Unsent)} className="font-semibold underline">
-                          Remove
-                        </button>
-                      </>
-                    )}
-                  </p>
-                )}
-              </div>
+                {guest && tipUnder === message.id && <GuestTip />}
+              </Fragment>
             );
           })}
           {newFriends.map(({ id, nickname }) => (

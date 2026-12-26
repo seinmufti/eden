@@ -13,7 +13,7 @@ const nothing = () => {};
 /** A bot who keeps someone company until a real person turns up. He never says a word,
  * and lives only on this screen: nothing written to him is sent anywhere.
  * The page keeps saying it's still looking, so nobody takes him for their match. */
-export function QuietDude({ me, voice, actions }: { me: string; voice: boolean; actions: ReactNode }) {
+export function QuietDude({ me, voice, guest, actions }: { me: string; voice: boolean; guest: boolean; actions: ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const lastId = useRef(0);
 
@@ -53,6 +53,7 @@ export function QuietDude({ me, voice, actions }: { me: string; voice: boolean; 
             onLike={nothing}
             onTyping={nothing}
             onPerson={nothing}
+            guest={guest}
           />
         </div>
       </div>
