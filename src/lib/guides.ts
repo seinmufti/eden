@@ -24,7 +24,7 @@ export const GUIDES = {
       {
         heading: "How stranger chat works here",
         text: [
-          "Pick a nickname and confirm you're 18 or older. That's all it takes to come in as a guest.",
+          "Pick a nickname and you're in. Guests don't need an account.",
           "Choose text or voice, and Stroll pairs you with one other person who picked the same.",
           "Not a good fit? Press Next. You won't be matched with that person again for at least ten minutes.",
         ],
@@ -98,7 +98,6 @@ export const GUIDES = {
       { question: "Are calls recorded?", answer: "No. Stroll doesn't record voice. What you type in the chat is kept for a limited time and can be reviewed." },
       { question: "Do I need an app?", answer: "No. It runs in the browser on a phone or a computer. Your browser asks for the microphone the first time." },
       { question: "Can I join without a microphone?", answer: "Yes. Choose text instead, or join a group room and use its chat." },
-      { question: "How old do I have to be?", answer: "18 or older." },
     ],
   },
   omegle: {
@@ -130,7 +129,7 @@ export const GUIDES = {
       {
         heading: "Who it's for",
         text: [
-          "Adults who want to talk. Stroll is for people 18 and older, and it isn't a dating app or a place for adult content.",
+          "People who miss a good conversation with someone new. It isn't a dating app.",
           "Stroll is still small, so evenings are the best time to find people.",
         ],
       },

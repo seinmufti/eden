@@ -17,6 +17,7 @@ test("search engines find every public page, and each explains itself", async ({
     await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
     const facts = await page.locator('script[type="application/ld+json"]').first().textContent();
     expect(JSON.parse(facts!)["@context"]).toBe("https://schema.org");
+    if (path !== "/") expect(await page.content()).not.toMatch(/18 (or|and) older|adult/i);
     titles.add(await page.title());
     await page.setViewportSize({ width: 375, height: 667 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -15,7 +15,8 @@ export function AgeCheck({ checked, onChange }: { checked: boolean; onChange: (c
           required
           className="size-5 shrink-0 accent-night"
         />
-        <span>I&apos;m 18 or older</span>
+        {/* Kept out of search results, where it makes Stroll sound like an adult site. */}
+        <span data-nosnippet>I&apos;m 18 or older</span>
       </label>
       <p className="text-sm text-muted">Chats can be reviewed by Stroll.</p>
     </div>
