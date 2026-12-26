@@ -106,7 +106,7 @@ test("feedback is kept for the admin page", async ({ guest }) => {
 
   const warden = await guest("Feedback Warden");
   await sql("update profiles set is_admin = true where nickname = 'Feedback Warden'");
-  await warden.goto("/admin");
+  await warden.goto("/admin/feedback");
   await expect(warden.getByText(text)).toBeVisible();
 });
 

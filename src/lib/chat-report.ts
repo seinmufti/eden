@@ -2,7 +2,7 @@ import type { MatchChat } from "./types";
 
 export const length = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
-const when = (iso: string) =>
+export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Baghdad" });
 
 export const chatTitle = ({ people, messages }: MatchChat) =>

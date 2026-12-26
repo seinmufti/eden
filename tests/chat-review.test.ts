@@ -12,20 +12,18 @@ async function newAdmin() {
   await pool.query("update profiles set is_admin = true where id = $1", [admin]);
   return admin;
 }
-const search = (user: string, text: string | null) => call<MatchChat[]>(user, "search_chats", text);
+const past = (user: string, before: string | null = null) => call<MatchChat[]>(user, "past_chats", before);
 
-it("finds chats by name or by words, for admins only", async () => {
-  const { a, b, room } = await matchedPair();
-  await pool.query("update profiles set nickname = 'Zinnia_50%' where id = $1", [b]);
+it("lists finished chats, for admins only", async () => {
+  const { a, room } = await matchedPair();
   await call(a, "send_message", room, "Do you like Marzipan?");
   const admin = await newAdmin();
-  await expect(search(a, "marzipan")).rejects.toThrow();
-  for (const text of ["marzipan", " ZINNIA ", "_50%"]) expect((await search(admin, text)).map(({ id }) => id)).toEqual([room]);
-  expect(await search(admin, "marzipan%zinnia")).toEqual([]);
-  const [chat] = await search(admin, "marzipan");
-  expect(chat).toMatchObject({ mode: "text", seconds: null, people: ["Ash", "Zinnia_50%"] });
-  expect(chat.messages).toMatchObject([{ author_name: "Ash", body: "Do you like Marzipan?" }]);
-  expect((await search(admin, null)).some(({ id }) => id === room)).toBe(true);
+  await expect(past(a)).rejects.toThrow();
+  expect((await past(admin)).some(({ id }) => id === room)).toBe(false); // Still going.
+  await call(a, "leave_room", room);
+  const chat = (await past(admin)).find(({ id }) => id === room);
+  expect(chat).toMatchObject({ mode: "text", messages: [{ author_name: "Ash", body: "Do you like Marzipan?" }] });
+  expect(chat!.seconds).not.toBeNull();
 });
 
 it("leaves out chats from before people were told", async () => {
@@ -33,8 +31,44 @@ it("leaves out chats from before people were told", async () => {
   await call(a, "send_message", room, "from before tiramisu");
   await pool.query("update rooms set created_at = (select review_from from upkeep) - interval '1 second' where id = $1", [room]);
   await call(a, "leave_room", room);
-  expect(await search(await newAdmin(), "tiramisu")).toEqual([]);
+  expect((await past(await newAdmin())).some(({ id }) => id === room)).toBe(false);
   expect((await call<MatchChat[]>(null, "take_chat_report")).some(({ id }) => id === room)).toBe(false);
+});
+
+it("lists the active chats, for admins only", async () => {
+  const [going, left, gone] = [await matchedPair(), await matchedPair(), await matchedPair("voice")];
+  await call(going.a, "send_message", going.room, "right now");
+  await call(left.a, "leave_room", left.room);
+  await pool.query("update room_members set last_seen = now() - interval '151 seconds' where room_id = $1", [gone.room]);
+  await expect(call(going.a, "active_chats")).rejects.toThrow();
+  const admin = await newAdmin();
+  const active = await call<MatchChat[]>(admin, "active_chats");
+  expect(active.find(({ id }) => id === going.room)).toMatchObject({ seconds: null, messages: [{ body: "right now" }] });
+  for (const { room } of [left, gone]) expect(active.some(({ id }) => id === room)).toBe(false);
+  expect((await past(admin)).find(({ id }) => id === gone.room)?.seconds).not.toBeNull();
+});
+
+it("keeps chats, and pages back through them", async () => {
+  const { a, room } = await matchedPair();
+  await call(a, "send_message", room, "keep this pistachio");
+  await call(a, "leave_room", room);
+  const old = await matchedPair();
+  const { rows } = await pool.query("select review_from from upkeep");
+  await pool.query("update upkeep set review_from = now() - interval '1 year'");
+  try {
+    await pool.query("update rooms set created_at = now() - interval '90 days', ended_at = now() - interval '90 days' where id = $1", [room]);
+    await pool.query("update messages set created_at = now() - interval '90 days' where room_id = $1", [room]);
+    await pool.query("update rooms set created_at = now() - interval '2 years', ended_at = now() - interval '2 years' where id = $1", [old.room]);
+    await call(null, "clean_up");
+    expect((await pool.query("select 1 from rooms where id = $1", [old.room])).rows).toEqual([]);
+    const admin = await newAdmin();
+    const kept = (await past(admin)).find(({ id }) => id === room)!;
+    expect(kept).toMatchObject({ id: room, messages: [{ body: "keep this pistachio" }] });
+    expect((await past(admin, new Date(Date.now() - 80 * 86_400_000).toISOString())).map(({ id }) => id)).toEqual([room]);
+    expect(await past(admin, kept.began_at)).toEqual([]);
+  } finally {
+    await pool.query("update upkeep set review_from = $1", [rows[0].review_from]);
+  }
 });
 
 it("reports each finished chat once, and once a day", async () => {

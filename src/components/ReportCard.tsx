@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BASE_PATH } from "@/lib/base-path";
+import { when } from "@/lib/chat-report";
 import type { Report } from "@/lib/types";
 
 export function ReportCard({ report }: { report: Report }) {
@@ -40,13 +41,13 @@ export function ReportCard({ report }: { report: Report }) {
   }
 
   return (
-    <article className="flex flex-col gap-4 py-8">
+    <article className="flex flex-col gap-4 rounded-lg border border-curb bg-paper p-4 md:p-5">
       <div>
-        <h2 className="text-2xl font-semibold break-words">{report.reported_name}</h2>
+        <h2 className="text-xl font-semibold break-words">{report.reported_name}</h2>
         <p className="text-muted">
           {report.room_label}, reported by {report.reporter_name} on{" "}
           <time dateTime={report.created_at}>
-            {new Date(report.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+            {when(report.created_at)}
           </time>
         </p>
         <p className="text-muted">
@@ -56,7 +57,7 @@ export function ReportCard({ report }: { report: Report }) {
       <p className="break-words whitespace-pre-wrap">{report.reason}</p>
       <details>
         <summary className="cursor-pointer font-semibold">Messages before the report ({report.evidence.length})</summary>
-        <ol className="mt-3 flex max-h-96 flex-col gap-2 overflow-y-auto rounded-lg bg-paper p-4">
+        <ol className="mt-3 flex max-h-96 flex-col gap-2 overflow-y-auto rounded-lg bg-pavement p-4">
           {report.evidence.map((message) => (
             <li key={message.id} className="break-words whitespace-pre-wrap">
               <span className={message.user_id === report.reported_id ? "font-semibold text-night" : "font-semibold"}>

@@ -60,9 +60,13 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
 
   await sql("update profiles set is_admin = true where nickname = 'Warden'");
   await warden.reload();
-  await warden.getByRole("link", { name: "Review reports" }).click();
+  await warden.getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(warden.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await warden.screenshot({ path: "test-results/admin-overview.png", fullPage: true });
+  await warden.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Reports 1" }).click();
   await expect(warden.getByRole("heading", { name: "Thorn" })).toBeVisible();
   await warden.getByText("Messages before the report (1)").click();
+  await warden.screenshot({ path: "test-results/admin-reports.png" });
   await expect(warden.getByRole("article").getByText("a nasty threat")).toBeVisible();
   await warden.getByLabel(/^Reason/).fill("Threatening people");
   await warden.getByRole("button", { name: "Ban", exact: true }).click();
@@ -71,12 +75,45 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
   await expect(birch.getByRole("heading", { name: "You're banned from Stroll" })).toBeVisible();
   await expect(birch.getByText("Threatening people")).toBeVisible();
 
-  await warden.goto("/admin");
-  await warden.getByLabel("Search by name or words").fill("thorn");
-  await warden.getByRole("button", { name: "Search" }).click();
-  await expect(warden.getByText("Ash and Thorn")).toBeVisible();
+  await warden.goto("/admin/archive");
+  await warden.getByRole("link", { name: "Ash and Thorn" }).click();
+  await expect(warden.getByRole("region", { name: "Ash and Thorn" }).getByText("a nasty threat")).toBeVisible();
   await warden.screenshot({ path: "test-results/chats.png", fullPage: true });
   await expect(ash.getByText("This conversation has ended.")).toBeVisible();
+});
+
+test("an admin watches the active chats", async ({ guest }) => {
+  const [ash, birch, watcher] = [await guest("Ash"), await guest("Juniper"), await guest("Watcher")];
+  await sql("update profiles set is_admin = true where nickname = 'Watcher'");
+  await pair(ash, birch);
+  await watcher.goto("/admin/active");
+  const active = watcher.getByRole("main");
+  await expect(active.getByText("Ash and Juniper")).toBeVisible();
+  await say(birch, "said while watching");
+  await expect(active.getByText("said while watching")).toBeVisible({ timeout: 15_000 });
+  await watcher.screenshot({ path: "test-results/active-chats.png", fullPage: true });
+  await birch.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(active.getByText("Ash and Juniper")).toBeHidden({ timeout: 15_000 });
+
+  // More than a page of older ones.
+  await sql("update upkeep set review_from = now() - interval '1 day'");
+  await sql("insert into rooms (kind, match_mode, created_at, ended_at) select 'match', 'text', now() - n * interval '1 minute', now() from generate_series(20, 80) n");
+  await watcher.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Archive" }).click();
+  const chats = watcher.getByRole("region", { name: "Chats" });
+  await expect(chats.getByText("Ash and Juniper")).toBeVisible();
+  await watcher.getByRole("link", { name: "Older" }).click();
+  await expect(chats.getByText("Ash and Juniper")).toBeHidden();
+  await expect(chats.getByText("Nobody left")).not.toHaveCount(0);
+  await watcher.getByRole("link", { name: "Newest" }).click();
+  await chats.getByRole("link", { name: "Ash and Juniper" }).click();
+  await watcher.setViewportSize({ width: 375, height: 700 });
+  await expect(watcher.getByRole("region", { name: "Ash and Juniper" }).getByText("said while watching")).toBeVisible();
+  for (const page of ["archive", "active", "reports", "feedback", ""]) {
+    if (page !== "archive") await watcher.goto(`/admin/${page}`);
+    await expect(watcher.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await watcher.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await watcher.screenshot({ path: `test-results/phone-admin-${page || "overview"}.png` });
+  }
 });
 
 test("fits a phone", async ({ guest }) => {

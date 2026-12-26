@@ -76,7 +76,12 @@ export function useRoom(room: string, kind: "public" | "match") {
         setMembers(data.members);
         setEnded(data.ended);
         open = !data.ended;
-        if (data.ended) return; // Nothing more can happen in here.
+        if (data.ended) {
+          // A ban ends a chat too. One that came while this was being answered only shows up now.
+          const { error: banned } = await call("room_sync", { room, after });
+          if (!stopped && banned === "not_active") location.assign(BASE_PATH || "/");
+          return; // Nothing more can happen in here.
+        }
       }
       timer = setTimeout(sync, document.hidden ? HIDDEN_SYNC_MS : SYNC_MS);
     }
