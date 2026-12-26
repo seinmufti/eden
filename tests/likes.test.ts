@@ -4,9 +4,9 @@ import { call, matchedPair, newGuest, pool } from "./db";
 vi.mock("server-only", () => ({}));
 afterAll(() => pool.end());
 
-/** Not The Porch, because the other files' tests fill that one. */
+/** Not Public chat, because the other files' tests fill that one. */
 const roomNamed = async (name: string) =>
-  (await pool.query("select id from rooms where name = $1", [name])).rows[0].id as string;
+  (await pool.query("update rooms set ended_at = null where name = $1 returning id", [name])).rows[0].id as string;
 
 type Sync = { likes: { id: number; count: number; mine: boolean }[] };
 const likes = async (who: string, room: string, message: number) =>

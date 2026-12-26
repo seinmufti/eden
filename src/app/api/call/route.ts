@@ -1,6 +1,7 @@
 import { callAs, raisedCode, wasBadInput } from "@/lib/db";
 import { missingEnv } from "@/lib/env";
 import { readSession } from "@/lib/session";
+import { UPDATE_HEADER } from "@/lib/updating";
 
 /** Everything a browser may do, with each action's arguments in order. */
 const ACTIONS = new Map([
@@ -21,8 +22,25 @@ const ACTIONS = new Map([
   ["add_friend", ["user", "room"]],
   ["accept_friend", ["user"]],
   ["remove_friend", ["user"]],
+  ["send_direct", ["user", "body"]],
+  ["direct_sync", ["user", "after"]],
   ["report_person", ["user", "room", "reason"]],
 ]);
+
+const UPDATE_CHECK_MS = 3_000;
+let checked = 0;
+let ends = 0;
+
+/** Asked now and then rather than for every action. It must never get in the way of one. */
+async function updateHeaders(): Promise<HeadersInit> {
+  if (Date.now() - checked > UPDATE_CHECK_MS) {
+    checked = Date.now();
+    const left = await callAs<number | null>(null, "update_left").catch(() => null);
+    ends = left ? Date.now() + left * 1000 : 0;
+  }
+  const left = Math.ceil((ends - Date.now()) / 1000);
+  return left > 0 ? { [UPDATE_HEADER]: String(left) } : {};
+}
 
 const fail = (error: string, status: number) => Response.json({ data: null, error }, { status });
 
@@ -35,8 +53,11 @@ export async function POST(request: Request) {
   if (!id) return fail("not_active", 401);
 
   try {
-    const data = await callAs(id, body.fn, ...params.map((name) => body.args?.[name] ?? null));
-    return Response.json({ data, error: null });
+    const [data, headers] = await Promise.all([
+      callAs(id, body.fn, ...params.map((name) => body.args?.[name] ?? null)),
+      updateHeaders(),
+    ]);
+    return Response.json({ data, error: null }, { headers });
   } catch (error) {
     const code = raisedCode(error);
     if (code) return fail(code, 400);

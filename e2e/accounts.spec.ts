@@ -1,11 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { sql, test } from "./people";
+import { openRooms, test } from "./people";
 import { codeFor, enterCode, newName, PASSWORD, unique } from "./register";
 
 // A room of its own, because the other files' tests run at the same time.
-test.beforeAll(() =>
-  sql("insert into rooms (kind, name) select 'public', 'Greenhouse' where not exists (select 1 from rooms where name = 'Greenhouse')"),
-);
+test.beforeAll(() => openRooms(["Greenhouse"]));
 
 async function logIn(page: Page, login: string, password = PASSWORD) {
   await page.goto("/");

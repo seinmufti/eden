@@ -145,6 +145,14 @@ describe("presence", () => {
 });
 
 describe("voice", () => {
+  it("works in the public voice room and not in the public chat", async () => {
+    const guest = await newGuest("Ash");
+    const { rows } = await pool.query("select id, voice from rooms where name in ('Public voice', 'Public chat') order by voice desc");
+    for (const { id } of rows) await call(guest, "join_room", id);
+    expect(await call(guest, "voice_access", rows[0].id)).toMatchObject({ nickname: "Ash" });
+    expect(await call(guest, "voice_access", rows[1].id)).toBeNull();
+  });
+
   it("is only for members of a live voice room", async () => {
     const voice = await matchedPair("voice");
     const text = await matchedPair("text");

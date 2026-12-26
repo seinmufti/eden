@@ -1,9 +1,10 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./people";
+import { openRooms, test } from "./people";
 
 // Real calls through LiveKit, with Chrome's beeping fake microphone. Uses a
 // little of the free minutes. Runs only when the keys are in .env.local.
 test.skip(!process.env.LIVEKIT_URL, "LiveKit is not set up");
+test.beforeAll(() => openRooms(["Now Playing", "Big Questions", "Lobby"], true));
 
 const voice = (page: Page) => page.getByRole("region", { name: "Voice" });
 
@@ -123,16 +124,33 @@ test("a voice match connects by itself and hangs up on Next", async ({ guest }) 
   await expect.poll(() => birch.locator("audio").count()).toBe(0);
 });
 
+test("the public voice room is only for talking, and people there can be added", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) {
+    await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Public voice/ }).click();
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+  }
+  await expect(ash.getByLabel("Message", { exact: true })).toHaveCount(0);
+  await voice(birch).getByRole("button", { name: /Ash/ }).click();
+  await birch.getByRole("button", { name: "Add friend" }).click();
+  await expect(ash.getByText("Birch wants to be friends")).toBeVisible({ timeout: 20_000 });
+  await ash.getByRole("button", { name: "Accept" }).click();
+  await expect(ash.getByText("Birch wants to be friends")).toHaveCount(0);
+  await ash.screenshot({ path: "test-results/public-voice.png" });
+  await ash.setViewportSize({ width: 375, height: 700 });
+  await ash.screenshot({ path: "test-results/public-voice-phone.png" });
+});
+
 test("nobody gets into a topic room until their microphone works", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
+  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Lobby/ }).click();
   await expect(birch.getByText("Just you here")).toBeVisible();
   await ash.evaluate(() => {
     const devices = navigator.mediaDevices as MediaDevices & { real?: MediaDevices["getUserMedia"] };
     devices.real = devices.getUserMedia.bind(devices);
     devices.getUserMedia = () => Promise.reject(new DOMException("No", "NotAllowedError"));
   });
-  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Lobby/ }).click();
   await expect(ash.getByRole("heading", { name: /Turn on your mic to join/ })).toBeVisible();
   await expect(ash.getByText(/Your browser is blocking the microphone/)).toBeVisible();
   await ash.screenshot({ path: "test-results/mic-needed.png" });

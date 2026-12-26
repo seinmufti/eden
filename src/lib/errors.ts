@@ -1,6 +1,7 @@
 const MESSAGES: Record<string, string> = {
   not_active: "Your session ended. Reload the page to come back in.",
   not_member: "You're no longer in this room. Reload to rejoin.",
+  not_friends: "You're not friends any more.",
   not_found: "That's not available any more.",
   full: "This room is full. Try again when someone leaves.",
   ended: "This conversation has ended.",

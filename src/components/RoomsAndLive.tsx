@@ -58,7 +58,7 @@ function MeetButton({ mode }: { mode: MatchMode }) {
 /** Everything on the home screen that shows who is where, which updates together. Only the rooms show numbers. */
 export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: boolean }) {
   const live = useLiveNow();
-  const busy = live?.rooms.filter((room) => room.people > 0) ?? [];
+  const busy = live?.rooms.filter(({ id, people }) => people > 0 && rooms.some((room) => room.id === id)) ?? [];
 
   return (
     <div className="flex flex-col gap-7 sm:gap-8">
@@ -68,8 +68,9 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
       </div>
       <section aria-label="Rooms" className="flex flex-col gap-3 sm:gap-4">
         <h1 className="text-xl font-bold sm:text-2xl">Rooms</h1>
-        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-4">
           {rooms.map((room) => {
+            const Icon = room.voice ? MicIcon : FeedbackIcon;
             const people = live?.rooms.find(({ id }) => id === room.id)?.people ?? room.people;
             return (
               <li key={room.id}>
@@ -78,7 +79,10 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
                   style={{ background: roomColor(room.name) }}
                   className="flex h-full min-h-20 flex-col justify-between gap-3 rounded-2xl p-4 text-white sm:min-h-36 sm:p-5 transition-[translate,filter] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
                 >
-                  <span className="text-lg leading-tight font-extrabold sm:text-xl">{room.name}</span>
+                  <span className="flex items-start justify-between gap-2 text-lg leading-tight font-extrabold sm:text-2xl">
+                    {room.name}
+                    <Icon className="size-5 shrink-0 sm:size-6" />
+                  </span>
                   <span className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
                     <Places people={people} limit={room.limit} className="h-3 flex-1" />
                     <span>
@@ -99,7 +103,7 @@ export function RoomsAndLive({ rooms, voice }: { rooms: RoomSummary[]; voice: bo
             <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-go" />
             Live now
           </h2>
-          <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
             {busy.map((room) => (
               <li key={room.id}>
                 <Link href={`/room/${room.id}`} className="-mx-2 flex flex-col gap-1 rounded-xl px-2 py-1.5 hover:bg-curb">

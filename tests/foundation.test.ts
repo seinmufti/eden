@@ -26,7 +26,10 @@ describe("age gate", () => {
   it("opens the rooms after entry", async () => {
     const user = await newUser();
     expect(await enter(user, "Moss")).toBe("ok");
-    expect((await call<unknown[]>(user, "list_rooms")).length).toBe(6);
+    const rooms = await call<{ name: string; voice: boolean; limit: number }[]>(user, "list_rooms");
+    expect(rooms).toContainEqual(expect.objectContaining({ name: "Public voice", voice: true, limit: 10 }));
+    expect(rooms).toContainEqual(expect.objectContaining({ name: "Public chat", voice: false, limit: 10 }));
+    expect(rooms.map(({ name }) => name)).not.toContain("The Porch");
     expect(await call<Status>(user, "my_status")).toMatchObject({ nickname: "Moss", ban: null });
   });
 

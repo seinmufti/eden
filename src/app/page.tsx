@@ -21,14 +21,14 @@ import { getVisitor } from "@/lib/visitor";
 export const metadata = pageMetadata(
   "/",
   "Stroll: talk to strangers by voice or text chat, free",
-  "Meet someone new in seconds. Free random voice chat and text chat with strangers, plus group rooms. No sign-up, no download: pick a nickname and go.",
+  "Meet someone new in seconds. Free random voice chat and text chat with strangers, plus public rooms. No sign-up, no download: pick a nickname and go.",
 );
 
 const ABOUT = {
   "@type": "WebApplication",
   name: "Stroll",
   url: SITE,
-  description: "Random voice and text chat with strangers, and group rooms.",
+  description: "Random voice and text chat with strangers, and public rooms.",
   applicationCategory: "SocialNetworkingApplication",
   operatingSystem: "Any",
   browserRequirements: "A modern web browser",
@@ -128,7 +128,7 @@ async function HomeContent() {
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-7 px-4 py-5 sm:gap-8 sm:px-8 sm:py-[min(2.25rem,4svh)]">
         <div className="flex flex-col gap-7 sm:gap-8 lg:flex-row lg:items-start">
           <div className="min-w-0 lg:flex-1">
-            <RoomsAndLive rooms={rooms} voice={voiceIsSetUp()} />
+            <RoomsAndLive rooms={rooms.filter((room) => !room.voice || voiceIsSetUp())} voice={voiceIsSetUp()} />
           </div>
           {accounts !== "off" && <FriendsList guest={accounts === "guest"} />}
         </div>

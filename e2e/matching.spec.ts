@@ -1,10 +1,11 @@
 import { expect } from "@playwright/test";
-import { lookForText, pair, say, sql, test } from "./people";
+import { lookForText, openRooms, pair, say, sql, test } from "./people";
 import { enterCode, newName, PASSWORD, unique } from "./register";
 
 // Everything that uses the matching queue stays in this file: there is only
 // one queue, and tests in a file run one after another.
 
+test.beforeAll(() => openRooms(["Gaming"]));
 test.beforeEach(() => sql("delete from match_queue"));
 
 test("strangers match, chat, press Next and never get the same person straight back", async ({ guest }) => {

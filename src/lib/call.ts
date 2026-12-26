@@ -1,4 +1,5 @@
 import { BASE_PATH } from "./base-path";
+import { noteUpdate, UPDATE_HEADER } from "./updating";
 
 type Result<T> = { data: T; error: null } | { data: null; error: string };
 
@@ -11,6 +12,7 @@ export async function call<T = null>(fn: string, args: Record<string, unknown> =
       body: JSON.stringify({ fn, args }),
       signal: giveUpMs ? AbortSignal.timeout(giveUpMs) : undefined,
     });
+    noteUpdate(response.headers.get(UPDATE_HEADER));
     return (await response.json()) as Result<T>;
   } catch {
     return { data: null, error: "offline" };
