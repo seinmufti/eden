@@ -106,6 +106,21 @@ it("says how each chat ended", async () => {
   expect(await ending(banned.room)).toBe("Birch was banned");
 });
 
+it("sorts the archive by how many messages", async () => {
+  const admin = await newAdmin();
+  for (const count of [2, 5, 3]) {
+    const { a, room } = await matchedPair();
+    await pool.query("insert into messages (room_id, user_id, author_name, body) select $1, $2, 'Ash', 'hi' from generate_series(1, $3::int)", [room, a, count]);
+    await call(a, "leave_room", room);
+  }
+  const counts = async (sort: string) => (await past(admin, sort)).map(({ messages }) => messages.length);
+  const most = await counts("most");
+  expect(most[0]).toBeGreaterThanOrEqual(5);
+  expect(most).toEqual(most.toSorted((a, b) => b - a));
+  const fewest = await counts("fewest");
+  expect(fewest).toEqual(fewest.toSorted((a, b) => a - b));
+});
+
 it("sorts the archive by length, over all its pages", async () => {
   const admin = await newAdmin();
   await pool.query("insert into rooms (kind, match_mode, created_at, ended_at) select 'match', 'text', now(), now() + n * interval '1 minute' from generate_series(1, 60) n");

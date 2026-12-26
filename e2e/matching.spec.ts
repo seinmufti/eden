@@ -120,6 +120,12 @@ test("an admin watches the active chats", async ({ guest }) => {
   await chats.getByRole("link", { name: "Length" }).click();
   await expect(lengths()).toHaveText(/ s$/);
   await expect(lengths()).not.toHaveText(/min/);
+  const written = chats.locator("tbody tr td:nth-child(5)").first();
+  await chats.getByRole("link", { name: "Messages" }).click();
+  await expect(written).not.toHaveText("0");
+  await watcher.screenshot({ path: "test-results/admin-messages.png" });
+  await chats.getByRole("link", { name: "Messages" }).click();
+  await expect(written).toHaveText("0");
   await chats.getByRole("link", { name: "Started" }).click();
   await chats.getByRole("button", { name: "Ash and Juniper" }).click();
   await watcher.setViewportSize({ width: 375, height: 700 });
