@@ -14,7 +14,7 @@ type Chat = { id: string; open: boolean };
 
 /** The friends on the home page: on the right, or below the rooms on a small screen. Guests are asked to register below them. */
 export function FriendsList({ guest }: { guest: boolean }) {
-  const { friends, problem, act } = useFriends(true, REFRESH_MS);
+  const { friends, problem, act } = useFriends(true, { refreshMs: REFRESH_MS });
   const [chats, setChats] = useState<Chat[]>([]); // The newest first.
   // The newest message of each friend that was seen here, or closed. What the list says can be a few seconds old.
   const [seen, setSeen] = useState<ReadonlyMap<string, number>>(new Map());

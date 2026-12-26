@@ -230,6 +230,17 @@ describe("friends", () => {
     expect((await friendsOf(b)).friends).toEqual([]);
   });
 
+  it("tells the people in a room how they stand", async () => {
+    const { a, b, room } = await matchedPair();
+    const sees = async (who: string, other: string) =>
+      (await call<{ members: { id: string; friendship: string | null }[] }>(who, "room_sync", room, null)).members.find(({ id }) => id === other)!.friendship;
+    expect(await sees(a, b)).toBeNull();
+    await call(a, "add_friend", b, room);
+    expect([await sees(a, b), await sees(b, a)]).toEqual(["sent", "asked"]);
+    await call(b, "accept_friend", a);
+    expect([await sees(a, b), await sees(b, a), await sees(a, a)]).toEqual(["friends", "friends", null]);
+  });
+
   it("makes friends when both ask, even at the same moment", async () => {
     const { a, b, room } = await pairOfMembers();
     await Promise.all([call(a, "add_friend", b, room), call(b, "add_friend", a, room)]);

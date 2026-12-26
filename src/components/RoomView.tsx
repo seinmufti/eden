@@ -40,7 +40,10 @@ export function RoomView({
   whenEnded?: ReactNode;
 }) {
   const { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping } = useRoom(roomId, kind, me);
-  const { friends, act } = useFriends(accounts !== "off");
+  const relations = members.map(({ id, friendship }) => `${id}:${friendship}`).join();
+  const { friends, act } = useFriends(accounts !== "off", { news: relations });
+  const [friendsBefore, setFriendsBefore] = useState<ReadonlySet<string> | null>(null);
+  if (friends && !friendsBefore) setFriendsBefore(new Set(friends.friends.map(({ id }) => id)));
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [knowsBlocked, setKnowsBlocked] = useState(false);
@@ -74,6 +77,8 @@ export function RoomView({
   // The public voice room is only for talking, and the public chat only for typing.
   const stage = kind === "public" && voice;
   const partner = kind === "match" ? others[0] : undefined;
+
+  const answer = ({ id }: Person, accept: boolean) => void act(accept ? "accept_friend" : "remove_friend", { user: id });
 
   function friendship(id: string) {
     if (accounts === "off") return null;
@@ -114,14 +119,6 @@ export function RoomView({
         )}
         {actions}
       </header>
-      {friends && friends.requests.length > 0 && (
-        <div className="max-h-40 shrink-0 overflow-y-auto px-3 pt-3 sm:px-6">
-          <FriendRequests
-            requests={friends.requests}
-            onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
-          />
-        </div>
-      )}
 
       {/* Never in the middle of a call. The home page asks too. */}
       {friends?.guest && friends.friends.length > 0 && (!voice || ended) && <SaveFriends friends={friends.friends} />}
@@ -133,7 +130,13 @@ export function RoomView({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
           {stage && (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-night">
+              {/* The chat shows these, but there is none here. */}
+              {friends && friends.requests.length > 0 && (
+                <div className="max-h-40 shrink-0 overflow-y-auto bg-pavement p-3">
+                  <FriendRequests requests={friends.requests} onAnswer={answer} />
+                </div>
+              )}
               <VoicePanel roomId={roomId} me={me} direct={false} ready={connected && knowsBlocked} hidden={blocked} people={members} onPerson={setPerson} />
             </div>
           )}
@@ -184,6 +187,9 @@ export function RoomView({
                 onDiscard={discard}
                 onTyping={setTyping}
                 onPerson={setPerson}
+                requests={friends?.requests}
+                onAnswer={answer}
+                newFriends={friends?.friends.filter(({ id }) => friendsBefore && !friendsBefore.has(id))}
               />
               {ended && (
                 <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">

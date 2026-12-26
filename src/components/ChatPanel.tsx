@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { EMOJIS, onlyEmojis } from "@/lib/emojis";
 import { Face } from "./Faces";
+import { FriendRequests } from "./FriendRequests";
 import { HeartIcon, SmileIcon } from "./icons";
 import type { Like, Message, Person, Unsent } from "@/lib/types";
 
@@ -25,6 +26,8 @@ function typingLabel(names: string[]) {
 const LONGEST = 2000;
 const DOUBLE_MS = 350;
 const NONE_UNSENT: Unsent[] = [];
+const NOBODY: Person[] = [];
+const nothing = () => {};
 
 export function ChatPanel({
   messages,
@@ -40,6 +43,9 @@ export function ChatPanel({
   onLike,
   onTyping,
   onPerson,
+  requests = NOBODY,
+  onAnswer = nothing,
+  newFriends = NOBODY,
 }: {
   messages: Message[];
   unsent?: Unsent[];
@@ -55,6 +61,11 @@ export function ChatPanel({
   onLike: (message: number, liked: boolean) => void;
   onTyping: (typing: boolean) => void;
   onPerson: (person: Person) => void;
+  /** Friend requests waiting for an answer. */
+  requests?: Person[];
+  onAnswer?: (person: Person, accept: boolean) => void;
+  /** People who became friends during this chat. */
+  newFriends?: Person[];
 }) {
   const [draft, setDraft] = useState("");
   const [picking, setPicking] = useState(false);
@@ -66,7 +77,7 @@ export function ChatPanel({
 
   useEffect(() => {
     if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages, unsent, picking]);
+  }, [messages, unsent, picking, requests.length, newFriends.length]);
 
   function submit() {
     const body = draft.trim();
@@ -207,6 +218,16 @@ export function ChatPanel({
               </div>
             );
           })}
+          {newFriends.map(({ id, nickname }) => (
+            <p key={id} className="mt-3.5 text-center text-sm break-words text-muted">
+              You and <strong>{nickname}</strong> are friends now
+            </p>
+          ))}
+          {requests.length > 0 && (
+            <div className="mt-3.5">
+              <FriendRequests requests={requests} onAnswer={onAnswer} />
+            </div>
+          )}
         </div>
       </div>
       {/* Always there, so the messages don't jump when someone starts typing. */}

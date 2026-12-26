@@ -259,13 +259,22 @@ test("a guest who makes a friend in a match can register without leaving it", as
   await dill.getByRole("button", { name: "Add, block or report" }).click();
   await dill.getByRole("button", { name: "Add friend" }).click();
   await dill.getByRole("button", { name: "Cancel" }).click();
-  await elm.getByRole("button", { name: "Accept" }).click();
-  await expect(elm.getByText("You and Dill are friends.")).toBeVisible();
-  await expect(dill.getByText("You and Elm are friends.")).toBeVisible({ timeout: 15_000 });
+  const request = elm.getByRole("log").getByRole("list", { name: "Friend requests" });
+  await expect(request.getByText("Dill wants to be friends")).toBeVisible({ timeout: 5_000 });
   await elm.setViewportSize({ width: 375, height: 700 });
+  await elm.screenshot({ path: "test-results/request-in-chat.png" });
+  await request.getByRole("button", { name: "Ignore" }).click();
+  await expect(request).toHaveCount(0);
+  await dill.getByRole("button", { name: "Add, block or report" }).click();
+  await dill.getByRole("button", { name: "Add friend" }).click();
+  await dill.getByRole("button", { name: "Cancel" }).click();
+  await request.getByRole("button", { name: "Accept" }).click();
+  await expect(elm.getByRole("log").getByText("You and Dill are friends now")).toBeVisible();
+  await expect(dill.getByRole("log").getByText("You and Elm are friends now")).toBeVisible({ timeout: 5_000 });
+  await expect(elm.getByText("Create an account so you don't lose Dill.")).toBeVisible();
   await elm.screenshot({ path: "test-results/save-friends.png" });
   await elm.getByRole("button", { name: "Not now" }).click();
-  await expect(elm.getByText("You and Dill are friends.")).toHaveCount(0);
+  await expect(elm.getByText("Create an account so you don't lose Dill.")).toHaveCount(0);
 
   const opened = dill.waitForEvent("popup");
   await dill.getByRole("link", { name: "Create account" }).click();
@@ -278,7 +287,7 @@ test("a guest who makes a friend in a match can register without leaving it", as
   await register.getByRole("button", { name: "Create account" }).click();
   await expect(register.getByRole("region", { name: "Friends" }).getByText("Elm")).toBeVisible();
   await dill.bringToFront();
-  await expect(dill.getByText("You and Elm are friends.")).toHaveCount(0, { timeout: 15_000 });
+  await expect(dill.getByText("Create an account so you don't lose Elm.")).toHaveCount(0, { timeout: 15_000 });
   await say(dill, "Still here");
   await expect(elm.getByText("Still here")).toBeVisible();
 });
