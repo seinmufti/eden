@@ -97,7 +97,7 @@ async function HomeContent() {
       <Front>
         <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(ABOUT)} />
         <CountVisit />
-        <Entrance email={emailIsSetUp()} />
+        <Entrance email={emailIsSetUp()} voice={voiceIsSetUp()} />
       </Front>
     );
   }

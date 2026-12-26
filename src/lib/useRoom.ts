@@ -5,7 +5,7 @@ import { BASE_PATH } from "./base-path";
 import { call, callOnClose } from "./call";
 import { explain } from "./errors";
 import { every } from "./ticker";
-import type { Like, Member, Message, Unsent } from "./types";
+import type { Like, Member, Message, Unsent, Vote } from "./types";
 
 const SYNC_MS = 2_000;
 const LIVELY_SYNC_MS = 700; // While people are talking.
@@ -18,7 +18,7 @@ const SEND_GIVE_UP_MS = 20_000;
 const TYPING_GIVE_UP_MS = 3_000;
 const TYPING_REPEAT_MS = 3_000; // The database forgets after six seconds.
 
-type Sync = { ended: boolean; members: Member[]; messages: Message[]; likes: Like[] };
+type Sync = { ended: boolean; vote: Vote | null; members: Member[]; messages: Message[]; likes: Like[] };
 
 // Joining and leaving run strictly in order. Otherwise leaving a room and
 // coming straight back could land the "leave" after the "join".
@@ -41,6 +41,7 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
   const [unsent, setUnsent] = useState<Unsent[]>([]);
   const [likes, setLikes] = useState<ReadonlyMap<number, Like>>(new Map());
   const [members, setMembers] = useState<Member[]>([]);
+  const [vote, setVote] = useState<Vote | null>(null);
   const [connected, setConnected] = useState(false);
   const [ended, setEnded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,12 +82,15 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
       if (error === "not_member" && kind === "public") {
         const rejoined = await call("join_room", { room });
         if (stopped) return;
-        if (rejoined.error === "full") return setProblem(explain("full"));
+        if (rejoined.error === "full" || rejoined.error === "kicked") {
+          stopped = true; // Or it would join again by itself later.
+          return setProblem(explain(rejoined.error));
+        }
       }
       setConnected(!error || error === "not_member");
       if (data) {
         after = data.messages.at(-1)?.id ?? after;
-        if (data.messages.length > 0 || data.members.some(({ id, typing }) => typing && id !== me)) livelyAt.current = Date.now();
+        if (data.vote || data.messages.length > 0 || data.members.some(({ id, typing }) => typing && id !== me)) livelyAt.current = Date.now();
         for (const { id, user_id, body } of data.messages) {
           if (user_id !== me || saved.current.has(id)) continue;
           saved.current.add(id);
@@ -98,6 +102,7 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
         setMessages((current) => merge(current, data.messages));
         if (changes === likeChanges.current) setLikes(new Map(data.likes.map((like) => [like.id, like])));
         setMembers(data.members);
+        setVote(data.vote);
         setEnded(data.ended);
         open = !data.ended;
         if (data.ended) {
@@ -220,5 +225,5 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
     [room],
   );
 
-  return { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping };
+  return { messages, unsent, likes, like, members, vote, connected, ended, problem, send, resend, discard, setTyping };
 }

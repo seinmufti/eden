@@ -15,12 +15,13 @@ const REASONS = [
   "Something else",
 ];
 
-/** Block or report someone. Mount it to open it. */
+/** Block, report or vote out someone. Mount it to open it. */
 export function PersonDialog({
   person,
   roomId,
   blocked,
   friendship,
+  canKick,
   onFriend,
   onBlockedChange,
   onClose,
@@ -30,6 +31,8 @@ export function PersonDialog({
   blocked: boolean;
   /** Null when adding friends isn't possible at all. */
   friendship: "none" | "sent" | "asked" | "friends" | null;
+  /** Whether the others here can vote them out. */
+  canKick: boolean;
   /** Sends or accepts a friend request. Returns what went wrong, or null. */
   onFriend: () => Promise<string | null>;
   onBlockedChange: (blocked: boolean) => void;
@@ -116,6 +119,11 @@ export function PersonDialog({
             <button className={blocked ? strong : quiet} disabled={busy} onClick={toggleBlock}>
               {blocked ? "Unblock" : "Block"}
             </button>
+            {canKick && (
+              <button className={quiet} disabled={busy} onClick={() => run(() => call("start_kick", { room: roomId, user: person.id }), onClose)}>
+                Vote to kick
+              </button>
+            )}
             <button className={quiet} onClick={() => setStep("report")}>
               Report
             </button>

@@ -124,6 +124,14 @@ export function VoicePanel({
     }
   }, []);
 
+  // Nobody else hears a microphone test.
+  const mutedForTest = useRef(false);
+  function onTest(testing: boolean) {
+    if (testing ? !micOn : !mutedForTest.current) return;
+    mutedForTest.current = testing;
+    void setMic(!testing);
+  }
+
   // Another microphone or other clean-up needs a new recording, one change at a time.
   useEffect(() => {
     let used = captureKey();
@@ -289,7 +297,7 @@ export function VoicePanel({
           </button>
         )}
       </div>
-      {settingUp && <MicSettings onClose={() => setSettingUp(false)} />}
+      {settingUp && <MicSettings onClose={() => setSettingUp(false)} onTest={onTest} />}
       {error && (
         <p role="alert" className={people ? "text-center text-pink" : "text-alert"}>
           {error}

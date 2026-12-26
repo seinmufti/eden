@@ -44,13 +44,13 @@ export async function createVoicePass(room: string, person: { id: string; nickna
   return { url: config.url, token: await token.toJwt() };
 }
 
-/** Cuts someone off from every voice room they are in. */
-export async function removeFromVoice(userId: string) {
+/** Cuts someone off from one voice room, or from every one they are in. */
+export async function removeFromVoice(userId: string, room?: string) {
   const config = settings();
   if (!config) return;
   const client = service(config);
   await Promise.all(
-    (await client.listRooms()).map(async ({ name }) => {
+    (await client.listRooms(room ? [room] : undefined)).map(async ({ name }) => {
       const people = await client.listParticipants(name).catch(() => []);
       if (people.some((participant) => participant.identity === userId)) {
         await client.removeParticipant(name, userId);

@@ -31,6 +31,14 @@ export const HangUpIcon = ({ className }: Props) => (
   </svg>
 );
 
+export const InstagramIcon = ({ className }: Props) => (
+  <svg {...line} className={className}>
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="M17 7h.01" />
+  </svg>
+);
+
 export const FeedbackIcon = ({ className }: Props) => (
   <svg {...line} className={className}>
     <path d="M21 11.500a8.500 8.500 0 0 1-12.300 7.600L3 21l1.900-5.700A8.500 8.500 0 1 1 21 11.500ZM8.500 11.500h.01M12.500 11.500h.01M16.500 11.500h.01" />

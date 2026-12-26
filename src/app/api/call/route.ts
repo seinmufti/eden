@@ -1,5 +1,7 @@
+import { after } from "next/server";
 import { callAs, raisedCode, wasBadInput } from "@/lib/db";
 import { missingEnv } from "@/lib/env";
+import { removeFromVoice } from "@/lib/livekit";
 import { readSession } from "@/lib/session";
 import { UPDATE_HEADER } from "@/lib/updating";
 
@@ -24,6 +26,8 @@ const ACTIONS = new Map([
   ["remove_friend", ["user"]],
   ["send_direct", ["user", "body"]],
   ["direct_sync", ["user", "after"]],
+  ["start_kick", ["room", "user"]],
+  ["vote_kick", ["room", "vote", "kick"]],
   ["report_person", ["user", "room", "reason"]],
 ]);
 
@@ -54,9 +58,13 @@ export async function POST(request: Request) {
 
   try {
     const [data, headers] = await Promise.all([
-      callAs(id, body.fn, ...params.map((name) => body.args?.[name] ?? null)),
+      callAs<unknown>(id, body.fn, ...params.map((name) => body.args?.[name] ?? null)),
       updateHeaders(),
     ]);
+    // Their own page leaves the call too, but that can't be relied on.
+    if (body.fn === "vote_kick" && typeof data === "string") {
+      after(() => removeFromVoice(data, body.args.room).catch((cause) => console.error("Kicked, but still in voice:", cause)));
+    }
     return Response.json({ data, error: null }, { headers });
   } catch (error) {
     const code = raisedCode(error);

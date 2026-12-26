@@ -18,6 +18,18 @@ export type Unsent = Message & { problem: string | null };
 /** How many people like a message, and whether we do. */
 export type Like = { id: number; count: number; mine: boolean };
 
+/** On kicking someone from a public room. `mine` is null until we vote, and `result` until it's over. */
+export type Vote = {
+  id: number;
+  nickname: string;
+  seconds: number;
+  yes: number;
+  needed: number;
+  may_vote: boolean;
+  mine: boolean | null;
+  result: "kicked" | "stays" | null;
+};
+
 /** People talk in a `voice` room and type in the others. */
 export type RoomSummary = { id: string; name: string; voice: boolean; people: number; limit: number };
 

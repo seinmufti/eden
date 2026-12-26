@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { openRooms, say, sql, test } from "./people";
 
 // Each test uses its own room, because these run alongside the matching tests.
-test.beforeAll(() => openRooms(["The Porch", "Night Owls", "Language Swap"]));
+test.beforeAll(() => openRooms(["The Porch", "Night Owls", "Language Swap", "Courtroom"]));
 test.beforeEach(() =>
   sql("delete from messages m using rooms r where r.id = m.room_id and r.name in ('The Porch', 'Night Owls')"),
 );
@@ -14,6 +14,7 @@ test("two people talk in a room and see each other come and go", async ({ guest,
   await outside.goto("/");
   await expect(outside.getByText("Bump into someone new.")).toBeVisible();
   await expect(outside.getByText(/online/)).toHaveCount(0);
+  await expect(outside.getByRole("link", { name: "Follow us @stroll.chat" })).toHaveAttribute("href", "https://www.instagram.com/stroll.chat/");
   await outside.screenshot({ path: "test-results/front.png" });
   await expect(outside.getByText("You can add friends as a guest.")).toBeVisible();
   await outside.getByRole("button", { name: "create an account" }).click();
@@ -359,4 +360,42 @@ test("guests are told now and then that an account keeps their friends", async (
   await expect(tip).toHaveCount(1);
   await ash.setViewportSize({ width: 375, height: 700 });
   await ash.screenshot({ path: "test-results/guest-tip.png" });
+});
+
+test("people in a room can vote someone out", async ({ guest }) => {
+  const [ash, birch, cedar] = [await guest("Ash"), await guest("Birch"), await guest("Cedar")];
+  const enter = (page: Page) => page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Courtroom/ }).click();
+  const vote = (page: Page) => page.getByRole("region", { name: "Vote to kick" });
+  const start = async (page: Page, name: string) => {
+    await page.getByRole("region", { name: "People here" }).getByRole("button", { name }).click();
+    await page.getByRole("button", { name: "Vote to kick" }).click();
+  };
+  for (const page of [ash, birch]) await enter(page);
+  await expect(ash.getByText("2 here")).toBeVisible();
+  await start(ash, "Birch");
+  await expect(ash.getByText("Kicking someone needs at least 3 people in the room.")).toBeVisible();
+  await ash.getByRole("button", { name: "Cancel" }).click();
+
+  await enter(cedar);
+  await expect(ash.getByText("3 here")).toBeVisible();
+  await start(ash, "Cedar");
+  await expect(vote(ash)).toContainText("Kick Cedar?");
+  await expect(vote(ash)).toContainText("1 of 2 votes needed · You voted to kick");
+  await expect(vote(ash).getByRole("button")).toHaveCount(0);
+  await expect(vote(birch).getByRole("button", { name: "Keep" })).toBeVisible();
+  await cedar.waitForTimeout(3_000);
+  await expect(vote(cedar)).toHaveCount(0);
+  await birch.screenshot({ path: "test-results/vote.png" });
+  await birch.setViewportSize({ width: 375, height: 667 });
+  await birch.screenshot({ path: "test-results/vote-phone.png" });
+
+  await vote(birch).getByRole("button", { name: "Kick" }).click();
+  for (const page of [ash, birch]) await expect(vote(page)).toContainText("Cedar was kicked");
+  await expect(cedar.getByText("You were voted out of this room. Try again in 10 minutes.")).toBeVisible();
+  await cedar.screenshot({ path: "test-results/voted-out.png" });
+  await expect(ash.getByText("2 here")).toBeVisible();
+  await expect(vote(ash)).toHaveCount(0);
+  await cedar.getByRole("link", { name: "All rooms" }).click();
+  await enter(cedar);
+  await expect(cedar.getByText("You were voted out of this room.")).toBeVisible();
 });

@@ -134,6 +134,24 @@ export async function openGate(context: AudioContext, track: MediaStreamTrack, o
   };
 }
 
+/**
+ * Plays the next few seconds of a microphone back once they're over, so someone can hear
+ * how they sound. Afterwards and not at once, as speakers would feed back into it.
+ */
+export function echoLater(context: AudioContext, track: MediaStreamTrack, seconds: number) {
+  const source = context.createMediaStreamSource(new MediaStream([track]));
+  const taking = context.createGain();
+  const delay = context.createDelay(seconds + 1);
+  delay.delayTime.value = seconds;
+  taking.gain.setValueAtTime(0, context.currentTime + seconds);
+  source.connect(taking).connect(delay).connect(context.destination);
+  return () => {
+    source.disconnect();
+    taking.disconnect();
+    delay.disconnect();
+  };
+}
+
 /** Cleans the microphone for a call: Krisp, then the gate if someone chose a threshold. */
 export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
   name = "stroll-mic";

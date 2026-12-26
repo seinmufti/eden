@@ -9,6 +9,7 @@ import { useTabNotice } from "@/lib/useTabNotice";
 import { Face, roomColor } from "./Faces";
 import { ChatPanel } from "./ChatPanel";
 import { FriendRequests } from "./FriendRequests";
+import { KickVote } from "./KickVote";
 import { PersonDialog } from "./PersonDialog";
 import { SaveFriends } from "./SaveFriends";
 import { VoicePanel } from "./VoicePanel";
@@ -39,7 +40,7 @@ export function RoomView({
   actions?: ReactNode;
   whenEnded?: ReactNode;
 }) {
-  const { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping } = useRoom(roomId, kind, me);
+  const { messages, unsent, likes, like, members, vote, connected, ended, problem, send, resend, discard, setTyping } = useRoom(roomId, kind, me);
   const relations = members.map(({ id, friendship }) => `${id}:${friendship}`).join();
   const { friends, act } = useFriends(accounts !== "off", { news: relations });
   const [friendsBefore, setFriendsBefore] = useState<ReadonlySet<string> | null>(null);
@@ -122,6 +123,8 @@ export function RoomView({
 
       {/* Never in the middle of a call. The home page asks too. */}
       {friends?.guest && friends.friends.length > 0 && (!voice || ended) && <SaveFriends friends={friends.friends} />}
+
+      {vote && !problem && <KickVote key={vote.id} vote={vote} roomId={roomId} />}
 
       {problem ? (
         <p role="alert" className="p-6 text-lg text-alert">
@@ -210,6 +213,7 @@ export function RoomView({
           roomId={roomId}
           blocked={blocked.has(person.id)}
           friendship={friendship(person.id)}
+          canKick={kind === "public" && members.some(({ id }) => id === person.id)}
           onFriend={() => act("add_friend", { user: person.id, room: roomId })}
           onBlockedChange={(nowBlocked) => changeBlocked(person.id, nowBlocked)}
           onClose={() => setPerson(null)}

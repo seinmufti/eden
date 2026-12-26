@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  captureOptions, changeMic, DEFAULT_MIC, LOUDEST, micSettings, onMicChange, openGate, QUIETEST, type MicLevel,
+  captureOptions, changeMic, DEFAULT_MIC, echoLater, LOUDEST, micSettings, onMicChange, openGate, QUIETEST, type MicLevel,
 } from "@/lib/mic";
 
 const SWITCHES = [
@@ -11,31 +11,41 @@ const SWITCHES = [
   ["autoGainControl", "Automatic volume"],
 ] as const;
 
+const TEST_SECONDS = 5;
+
 const percent = (decibels: number) =>
   Math.min(100, Math.max(0, ((decibels - QUIETEST) / (LOUDEST - QUIETEST)) * 100));
 
-function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+function Switch({ label, on, disabled, onChange }: { label: string; on: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-4">
+    <label className="flex cursor-pointer items-center justify-between gap-4 has-disabled:cursor-default has-disabled:opacity-60">
       <span className="font-medium">{label}</span>
       <input
         type="checkbox"
         role="switch"
         checked={on}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition-colors before:absolute before:top-1 before:left-1 before:size-4 before:rounded-full before:bg-white before:transition-transform checked:bg-night checked:before:translate-x-4 checked:before:bg-white"
+        className="relative h-6 w-10 shrink-0 cursor-[inherit] appearance-none rounded-full bg-line transition-colors before:absolute before:top-1 before:left-1 before:size-4 before:rounded-full before:bg-white before:transition-transform checked:bg-night checked:before:translate-x-4 checked:before:bg-white"
       />
     </label>
   );
 }
 
-/** Changes apply at once, also in the middle of a call. Mount it to open it. */
-export function MicSettings({ onClose }: { onClose: () => void }) {
+/**
+ * Changes apply at once, also in the middle of a call. Mount it to open it.
+ * `onTest` hears when a test starts and ends, so a call can go quiet meanwhile.
+ */
+export function MicSettings({ onClose, onTest }: { onClose: () => void; onTest?: (testing: boolean) => void }) {
   const settings = useSyncExternalStore(onMicChange, micSettings, () => DEFAULT_MIC);
   const dialog = useRef<HTMLDialogElement>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [meter, setMeter] = useState<MicLevel | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [test, setTest] = useState<"off" | "recording" | "playing">("off");
+  const testing = test !== "off";
+  const mic = useRef<{ context: AudioContext; raw: MediaStreamTrack; gated: MediaStreamTrack } | null>(null);
+  const endTest = useRef<(() => void) | null>(null);
   const { deviceId, noiseSuppression, echoCancellation, autoGainControl } = settings;
 
   useEffect(() => {
@@ -59,7 +69,10 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
         await context.resume();
         gate = await openGate(context, stream.getAudioTracks()[0], (level) => !stopped && setMeter(level));
         if (stopped) gate.close();
-        else setError(null);
+        else {
+          mic.current = { context, raw: stream.getAudioTracks()[0], gated: gate.track };
+          setError(null);
+        }
       } catch {
         if (!stopped) setError("We couldn't use your microphone. Allow it in the address bar and check it's plugged in.");
       } finally {
@@ -68,11 +81,35 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
     })();
     return () => {
       stopped = true;
+      endTest.current?.();
+      mic.current = null;
+      setMeter(null); // No testing until the next one listens.
       gate?.close();
       stream?.getTracks().forEach((track) => track.stop());
       void context.close();
     };
   }, [deviceId, noiseSuppression, echoCancellation, autoGainControl]);
+
+  /** Records a few seconds, then plays them. */
+  function startTest() {
+    if (!mic.current || endTest.current) return;
+    const { context, raw, gated } = mic.current;
+    // In a call, automatic sensitivity sends everything.
+    const silence = echoLater(context, settings.auto ? raw : gated, TEST_SECONDS);
+    const timers = [
+      setTimeout(() => setTest("playing"), TEST_SECONDS * 1000),
+      setTimeout(() => endTest.current?.(), TEST_SECONDS * 2000 + 200),
+    ];
+    endTest.current = () => {
+      endTest.current = null;
+      timers.forEach(clearTimeout);
+      silence();
+      setTest("off");
+      onTest?.(false);
+    };
+    setTest("recording");
+    onTest?.(true);
+  }
 
   return (
     <dialog
@@ -98,8 +135,9 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
           <span className="font-medium">Microphone</span>
           <select
             value={devices.some((device) => device.deviceId === deviceId) ? deviceId : ""}
+            disabled={testing}
             onChange={(event) => changeMic({ deviceId: event.target.value })}
-            className="h-11 w-full rounded-lg border border-line bg-pavement px-4"
+            className="disabled:opacity-60 h-11 w-full rounded-lg border border-line bg-pavement px-4"
           >
             <option value="">Browser default</option>
             {devices
@@ -116,6 +154,7 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
           <Switch
             label="Automatic sensitivity"
             on={settings.auto}
+            disabled={testing}
             onChange={(auto) => changeMic({ auto })}
           />
           <div className="flex flex-col gap-2">
@@ -141,13 +180,28 @@ export function MicSettings({ onClose }: { onClose: () => void }) {
               />
             )}
             <p role="status" className="text-sm text-muted">
-              {meter?.open ? "Others would hear this." : settings.auto ? "Say something." : "Say something. Sound past the line gets sent."}
+              {test === "recording"
+                ? "Recording. Say something."
+                : test === "playing"
+                  ? "This is how you sound."
+                  : meter?.open
+                    ? "Others would hear this."
+                    : settings.auto
+                      ? "Say something."
+                      : "Say something. Sound past the line gets sent."}
             </p>
+            <button
+              onClick={() => (testing ? endTest.current?.() : startTest())}
+              disabled={Boolean(error) || !meter}
+              className="h-11 rounded-lg border border-line px-5 font-semibold hover:bg-curb disabled:opacity-60"
+            >
+              {testing ? "Stop test" : "Test mic"}
+            </button>
           </div>
         </div>
 
         {SWITCHES.map(([name, label]) => (
-          <Switch key={name} label={label} on={settings[name]} onChange={(on) => changeMic({ [name]: on })} />
+          <Switch key={name} label={label} on={settings[name]} disabled={testing} onChange={(on) => changeMic({ [name]: on })} />
         ))}
         <button onClick={onClose} className="h-11 rounded-lg bg-night px-5 font-bold text-white hover:bg-night-soft">
           Done

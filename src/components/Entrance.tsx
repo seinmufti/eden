@@ -3,16 +3,42 @@
 import { useState } from "react";
 import { EmailForm } from "./EmailForm";
 import { EntryForm } from "./EntryForm";
+import { GearIcon } from "./icons";
 import { LoginForm } from "./LoginForm";
+import { MicSettings } from "./MicSettings";
 
 const WAYS = { guest: "Guest", login: "Log in", register: "Register" };
 type Way = keyof typeof WAYS;
 
+/** To check the microphone before going in. */
+function MicButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="flex h-9 items-center gap-2 self-center rounded-lg border border-line px-3 text-sm font-semibold hover:bg-curb"
+      >
+        <GearIcon className="size-5" />
+        Mic settings
+      </button>
+      {open && <MicSettings onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** The ways in. Newcomers can only be guests until email is set up. A guest who wants an account passes their nickname. */
-export function Entrance({ email, nickname }: { email: boolean; nickname?: string }) {
+export function Entrance({ email, voice = false, nickname }: { email: boolean; voice?: boolean; nickname?: string }) {
   const [way, setWay] = useState<Way>(nickname === undefined ? "guest" : "register");
   const [forgot, setForgot] = useState(false);
-  if (!email) return <EntryForm />;
+  if (!email) {
+    return (
+      <div className="flex flex-col gap-4">
+        <EntryForm />
+        {voice && <MicButton />}
+      </div>
+    );
+  }
   const ways: Way[] = nickname === undefined ? ["guest", "login", "register"] : ["register", "login"];
   return (
     <div className="flex flex-col gap-4">
@@ -46,6 +72,7 @@ export function Entrance({ email, nickname }: { email: boolean; nickname?: strin
       {way === "register" && <EmailForm key="register" title="Create a new account" nickname={nickname} />}
       {way === "login" &&
         (forgot ? <EmailForm key="forgot" title="Reset your password" /> : <LoginForm onForgot={() => setForgot(true)} />)}
+      {voice && <MicButton />}
     </div>
   );
 }

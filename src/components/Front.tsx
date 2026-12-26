@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DictionaryEntry } from "./DictionaryEntry";
 import { Wordmark } from "./Faces";
 import { GuideLinks } from "./GuidePage";
+import { InstagramIcon } from "./icons";
 import { Passersby } from "./Passersby";
 
 /** The look of the pages where people come in: Stroll on one side, a form on the other. */
@@ -24,6 +25,19 @@ export function Front({ children }: { children: ReactNode }) {
         <div className="w-full max-w-md rounded-2xl bg-paper p-5 sm:p-8 short:sm:p-5">
           {children}
         </div>
+        <a
+          href="https://www.instagram.com/stroll.chat/"
+          target="_blank"
+          rel="noopener"
+          className="group flex items-center gap-3 rounded-xl bg-paper py-2 pr-4 pl-2 text-sm"
+        >
+          <span className="flex size-9 items-center justify-center rounded-lg bg-pink text-ink">
+            <InstagramIcon className="size-5" />
+          </span>
+          <span>
+            Follow us <strong className="group-hover:underline">@stroll.chat</strong>
+          </span>
+        </a>
         <GuideLinks className="justify-center" />
       </div>
     </main>

@@ -4,7 +4,7 @@ import { openRooms, test } from "./people";
 // Real calls through LiveKit, with Chrome's beeping fake microphone. Uses a
 // little of the free minutes. Runs only when the keys are in .env.local.
 test.skip(!process.env.LIVEKIT_URL, "LiveKit is not set up");
-test.beforeAll(() => openRooms(["Now Playing", "Big Questions", "Lobby"], true));
+test.beforeAll(() => openRooms(["Now Playing", "Big Questions", "Lobby", "Jury"], true));
 
 const voice = (page: Page) => page.getByRole("region", { name: "Voice" });
 
@@ -110,6 +110,74 @@ test("mic settings: a threshold nothing passes, and changes during a call", asyn
   expect(await loudness(ash)).toBeLessThan(0.001);
 });
 
+test("a mic test plays your voice back, and nobody in the call hears it", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await keepBeeps(page);
+  for (const page of [ash, birch]) {
+    await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Now Playing/ }).click();
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+  }
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+  await birch.getByRole("button", { name: "Mic settings" }).click();
+  await birch.getByRole("button", { name: "Test mic" }).click();
+  await expect(birch.getByText("Recording. Say something.")).toBeVisible();
+  await expect(birch.getByLabel("Noise suppression")).toBeDisabled();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
+  await expect(birch.getByText("This is how you sound.")).toBeVisible();
+  await expect(birch.getByRole("button", { name: "Test mic" })).toBeVisible();
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+  // Closing halfway turns the mic back on too.
+  await birch.getByRole("button", { name: "Test mic" }).click();
+  await expect(voice(ash).getByRole("button", { name: /Birch.*listening/ })).toBeVisible();
+  await birch.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => loudness(ash)).toBeGreaterThan(0.01);
+  // Someone who was muted stays muted.
+  await birch.getByRole("button", { name: "Mute", exact: true }).click();
+  await birch.getByRole("button", { name: "Mic settings" }).click();
+  await birch.getByRole("button", { name: "Test mic" }).click();
+  await birch.getByRole("button", { name: "Stop test" }).click();
+  await birch.getByRole("button", { name: "Done" }).click();
+  await expect(birch.getByRole("button", { name: "Turn on mic" })).toBeVisible();
+});
+
+test("the mic can be tested before going in", async ({ page }) => {
+  // Listens in on what the page sends to the speakers.
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...to: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...to: unknown[]) {
+      if (to[0] instanceof AudioDestinationNode) {
+        const meter = this.context.createAnalyser();
+        connect.call(this, meter);
+        (window as unknown as { heard: () => number }).heard = () => {
+          const samples = new Float32Array(meter.fftSize);
+          meter.getFloatTimeDomainData(samples);
+          return Math.max(...samples.map(Math.abs));
+        };
+      }
+      return connect.apply(this, to);
+    } as typeof AudioNode.prototype.connect;
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: () => number }).heard());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mic settings" }).click();
+  await page.getByLabel("Noise suppression").uncheck(); // It would remove the beeps.
+  await page.getByRole("button", { name: "Test mic" }).click();
+  await expect(page.getByText("Recording. Say something.")).toBeVisible();
+  expect(await heard()).toBe(0);
+  await page.screenshot({ path: "test-results/mic-test.png" });
+  await expect(page.getByText("This is how you sound.")).toBeVisible();
+  await expect.poll(heard, { intervals: [50] }).toBeGreaterThan(0.01);
+  await expect(page.getByRole("button", { name: "Test mic" })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  // What was chosen here is kept for calls.
+  await page.getByRole("button", { name: "Mic settings" }).click();
+  await expect(page.getByLabel("Noise suppression")).not.toBeChecked();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.screenshot({ path: "test-results/mic-phone.png" });
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.screenshot({ path: "test-results/mic-front-phone.png", fullPage: true });
+});
+
 test("a voice match connects by itself and hangs up on Next", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   for (const page of [ash, birch]) await keepBeeps(page);
@@ -180,4 +248,25 @@ test("without a microphone, voice offers text instead", async ({ guest }) => {
   });
   await ash.getByRole("link", { name: "Meet someone by voice" }).click();
   await expect(ash.getByRole("heading", { name: "Allow your microphone…" })).toBeVisible();
+});
+
+test("someone voted out of the voice room is cut off from the call", async ({ guest }) => {
+  const [ash, birch, cedar] = [await guest("Ash"), await guest("Birch"), await guest("Cedar")];
+  for (const page of [ash, birch, cedar]) await keepBeeps(page);
+  for (const page of [ash, birch, cedar]) {
+    await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Jury/ }).click();
+    await expect(page.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+  }
+  await voice(ash).getByRole("button", { name: /Cedar/ }).click();
+  await ash.getByRole("button", { name: "Vote to kick" }).click();
+  await expect(birch.getByText("Kick Cedar?")).toBeVisible();
+  await birch.screenshot({ path: "test-results/vote-voice.png" });
+  // Even if Cedar's own page wouldn't leave.
+  await cedar.route("**/api/call", (route) => route.abort());
+  await birch.getByRole("button", { name: "Kick", exact: true }).click();
+  await expect(ash.getByText("Cedar was kicked")).toBeVisible();
+  await expect(cedar.getByText("Voice disconnected.")).toBeVisible();
+  await cedar.unroute("**/api/call");
+  await expect(cedar.getByText("You were voted out of this room.")).toBeVisible();
+  await expect(voice(ash).getByRole("button", { name: /Cedar/ })).toHaveCount(0);
 });
