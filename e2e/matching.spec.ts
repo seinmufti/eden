@@ -44,6 +44,19 @@ test("strangers match, chat, press Next and never get the same person straight b
   await expect.poll(async () => (await sql("select 1 from match_queue")).length).toBe(0);
 });
 
+test("someone whose page reloaded can meet the same person again", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await pair(ash, birch);
+  await say(ash, "before the reload");
+  await expect(birch.getByText("before the reload")).toBeVisible();
+  await birch.reload();
+  await expect(ash.getByText("This conversation has ended.")).toBeVisible();
+  await ash.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(ash.getByRole("heading", { name: "Birch" })).toBeVisible();
+  await expect(birch.getByRole("heading", { name: "Ash" })).toBeVisible();
+  await expect(birch.getByText("before the reload")).toHaveCount(0);
+});
+
 test("a report reaches an admin, whose ban takes effect at once", async ({ guest }) => {
   const [ash, birch, warden] = [await guest("Ash"), await guest("Thorn"), await guest("Warden")];
   await ash.goto("/admin");

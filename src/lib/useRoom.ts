@@ -128,7 +128,7 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
 
     const onVisible = () => !document.hidden && after !== null && void sync();
     document.addEventListener("visibilitychange", onVisible);
-    const stopListening = callOnClose("leave_room", { room });
+    const stopListening = callOnClose("close_room", { room });
     return () => {
       stopped = true;
       clearTimeout(timer);

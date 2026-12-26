@@ -66,6 +66,32 @@ it("keeps two people apart for ten minutes, by text and by voice", async () => {
   expect(await find(b)).toBeTruthy();
 });
 
+it("keeps two people apart after Stop too", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  await find(a);
+  await find(b);
+  await call(a, "stop_matching");
+  await find(a);
+  expect(await find(b)).toBeNull();
+});
+
+it("lets two people meet again when nobody pressed Next or Stop", async () => {
+  const [a, b] = [await newGuest(), await newGuest()];
+  await find(a);
+  const closed = await find(b);
+  await call(a, "close_room", closed);
+  await call(b, "leave_room", closed); // Next, once it was over already.
+  await find(a);
+  const dropped = await find(b);
+  expect(dropped).toBeTruthy();
+  expect(dropped).not.toBe(closed);
+
+  await pool.query("update room_members set last_seen = now() - interval '10 minutes' where room_id = $1 and user_id = $2", [dropped, a]);
+  expect((await call<{ ended: boolean }>(b, "room_sync", dropped, null)).ended).toBe(true);
+  await find(b);
+  expect(await find(a)).toBeTruthy();
+});
+
 it("finds someone new while the last person is still waiting", async () => {
   const [a, b, stranger] = [await newGuest(), await newGuest(), await newGuest()];
   await find(a);
