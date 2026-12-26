@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { Fragment, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import { EMOJIS, onlyEmojis } from "@/lib/emojis";
 import { mentionAt, mentionedIn, splitMentions } from "@/lib/mentions";
 import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
-import { HeartIcon, SmileIcon } from "./icons";
-import type { Like, Message, Person, Unsent } from "@/lib/types";
+import { HeartIcon, ReplyIcon, SmileIcon } from "./icons";
+import { MessageMenu, type Choice } from "./MessageMenu";
+import type { Like, Message, Person, Quote, Unsent } from "@/lib/types";
 
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -27,6 +28,8 @@ function typingLabel(names: string[]) {
 
 const LONGEST = 2000;
 const DOUBLE_MS = 350;
+const HOLD_MS = 450;
+const HOLD_STRAY = 10; // How many pixels a finger may move and still be holding.
 const TIP_EVERY_MS = 10 * 60_000;
 const NONE_UNSENT: Unsent[] = [];
 const NOBODY: Person[] = [];
@@ -80,7 +83,7 @@ export function ChatPanel({
   empty: string;
   /** Names of the others who are typing. */
   typing: string[];
-  onSend: (body: string, mentions: Person[]) => void;
+  onSend: (body: string, mentions: Person[], reply: Quote | null) => void;
   onResend?: (message: Unsent) => void;
   onDiscard?: (message: Unsent) => void;
   onLike: (message: number, liked: boolean) => void;
@@ -111,6 +114,9 @@ export function ChatPanel({
     const timer = setInterval(() => moveTip(), TIP_EVERY_MS);
     return () => clearInterval(timer);
   }, [guest]);
+  const [reply, setReply] = useState<Message | null>(null);
+  const [menu, setMenu] = useState<{ message: Message; x: number; y: number } | null>(null);
+  const hold = useRef<{ x: number; y: number; opened: boolean; timer?: ReturnType<typeof setTimeout> }>({ x: 0, y: 0, opened: false });
   const lastTap = useRef({ id: 0, at: 0 });
   const caret = useRef([0, 0]); // Where the next emoji or name goes.
 
@@ -125,7 +131,7 @@ export function ChatPanel({
 
   useEffect(() => {
     if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages, unsent, picking, requests.length, newFriends.length, guest, tipUnder, suggested.length]);
+  }, [messages, unsent, picking, requests.length, newFriends.length, guest, tipUnder, suggested.length, reply]);
 
   function submit() {
     const body = draft.trim();
@@ -135,7 +141,8 @@ export function ChatPanel({
     atBottom.current = true;
     setDraft("");
     follow("", 0);
-    onSend(body, mentionedIn(body, people, picked.current));
+    onSend(body, mentionedIn(body, people, picked.current), reply);
+    setReply(null);
     picked.current.clear();
   }
 
@@ -144,6 +151,54 @@ export function ChatPanel({
     const twice = lastTap.current.id === id && at - lastTap.current.at < DOUBLE_MS;
     lastTap.current = twice ? { id: 0, at: 0 } : { id, at };
     if (twice && !likes.get(id)?.mine) onLike(id, true);
+  }
+
+  // Some phones open the menu for a right click by themselves when a message is held, and iPhones don't.
+  function startHold(message: Message, { pointerType, clientX: x, clientY: y }: PointerEvent) {
+    clearTimeout(hold.current.timer);
+    hold.current = { x, y, opened: false };
+    if (pointerType !== "touch") return;
+    hold.current.timer = setTimeout(() => {
+      hold.current.opened = true;
+      openMenu(message, x, y);
+    }, HOLD_MS);
+  }
+
+  const endHold = () => clearTimeout(hold.current.timer);
+
+  const openMenu = (message: Message, x: number, y: number) => setMenu((current) => current ?? { message, x, y });
+
+  function choicesFor({ id, user_id }: Message) {
+    const theirs = user_id !== me;
+    const choices: Choice[] = [];
+    if (!closed && id > 0) choices.push("Reply");
+    if (!closed && people.some((person) => person.id === user_id)) choices.push("Mention");
+    if (!closed && theirs) choices.push(likes.get(id)?.mine ? "Unlike" : "Like");
+    choices.push("Copy");
+    if (theirs && user_id) choices.push("Block or report");
+    return choices;
+  }
+
+  function answer(message: Message) {
+    setReply(message);
+    box.current?.focus();
+  }
+
+  function choose(choice: Choice, message: Message) {
+    const { id, user_id, author_name, body } = message;
+    if (choice === "Reply") answer(message);
+    else if (choice === "Mention") {
+      const person = people.find((other) => other.id === user_id);
+      if (person) mention(person);
+    } else if (choice === "Copy") void navigator.clipboard?.writeText(body).catch(nothing);
+    else if (choice === "Block or report") onPerson({ id: user_id!, nickname: author_name });
+    else onLike(id, choice === "Like");
+  }
+
+  function showMessage(id: number) {
+    const row = document.getElementById(`message-${id}`);
+    row?.scrollIntoView({ block: "center" });
+    row?.animate([{ opacity: 0.2 }, { opacity: 1 }], 800);
   }
 
   function write(text: string) {
@@ -193,12 +248,12 @@ export function ChatPanel({
 
   const pick = (person: Person) => naming && addName(person, naming.start, naming.start + 1 + naming.name.length);
 
-  useImperativeHandle(ref, () => ({
-    mention: (person) => {
-      const [start, end] = selection();
-      addName(person, start, end);
-    },
-  }));
+  function mention(person: Person) {
+    const [start, end] = selection();
+    addName(person, start, end);
+  }
+
+  useImperativeHandle(ref, () => ({ mention }));
 
   function onKeyDown(event: KeyboardEvent) {
     if (chosen && !event.nativeEvent.isComposing) {
@@ -237,7 +292,8 @@ export function ChatPanel({
           {shown.map((message, index) => {
             const like = likes.get(message.id);
             const canLike = !closed && message.user_id !== me;
-            const forMe = message.mentions?.some(({ id }) => id === me);
+            const { reply: quote } = message;
+            const forMe = quote?.user_id === me || message.mentions?.some(({ id }) => id === me);
             return (
               <Fragment key={message.id}>
                 <div
@@ -266,7 +322,33 @@ export function ChatPanel({
                       </time>
                     </p>
                   )}
-                  <div className={`flex w-full items-center gap-0.5 ${message.user_id === me ? "flex-row-reverse" : ""}`}>
+                  {quote && (
+                    <button
+                      aria-label={`Reply to ${quote.user_id === me ? "you" : quote.author_name}: ${quote.body}`}
+                      disabled={!messages.some(({ id }) => id === quote.id)}
+                      onClick={() => showMessage(quote.id)}
+                      className="mt-1 mb-1 flex max-w-[min(85%,65ch)] gap-1.5 border-l-2 border-line pl-2 text-left text-sm text-muted enabled:hover:text-ink"
+                    >
+                      <span className="max-w-[50%] shrink-0 truncate font-semibold">{quote.user_id === me ? "You" : quote.author_name}</span>
+                      <span dir="auto" className="truncate">
+                        {quote.body}
+                      </span>
+                    </button>
+                  )}
+                  <div
+                    id={`message-${message.id}`}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      openMenu(message, event.clientX, event.clientY);
+                    }}
+                    onPointerDown={(event) => startHold(message, event)}
+                    onPointerMove={({ clientX, clientY }) => Math.hypot(clientX - hold.current.x, clientY - hold.current.y) > HOLD_STRAY && endHold()}
+                    onPointerUp={endHold}
+                    onPointerCancel={endHold}
+                    // Letting go would otherwise click what is under the finger.
+                    onTouchEnd={(event) => hold.current.opened && event.cancelable && event.preventDefault()}
+                    className={`flex w-full items-center gap-0.5 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] ${message.user_id === me ? "flex-row-reverse" : ""}`}
+                  >
                     <p
                       dir="auto"
                       onClick={canLike ? (event) => tap(message.id, event.timeStamp) : undefined}
@@ -306,6 +388,16 @@ export function ChatPanel({
                           {like.count}
                         </span>
                       )
+                    )}
+                    {!closed && message.id > 0 && (
+                      <button
+                        aria-label="Reply"
+                        title="Reply"
+                        onClick={() => answer(message)}
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-line hover:text-ink"
+                      >
+                        <ReplyIcon className="size-4.5" />
+                      </button>
                     )}
                   </div>
                   {message.problem && (
@@ -350,7 +442,9 @@ export function ChatPanel({
             submit();
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setPicking(false);
+            if (event.key !== "Escape") return;
+            if (picking) setPicking(false);
+            else if (!event.defaultPrevented) setReply(null);
           }}
           className="mx-auto w-full max-w-4xl p-3 pt-1 sm:px-6 sm:pb-6"
         >
@@ -393,6 +487,26 @@ export function ChatPanel({
                 </li>
               ))}
             </ul>
+          )}
+          {reply && (
+            <div className="mb-2 flex items-center rounded-xl border border-line bg-paper pl-3.5 text-sm">
+              <p className="min-w-0 flex-1 py-1.5">
+                <span className="block truncate font-semibold">Replying to {reply.user_id === me ? "yourself" : reply.author_name}</span>
+                <span dir="auto" className="block truncate text-muted">
+                  {reply.body}
+                </span>
+              </p>
+              <button
+                type="button"
+                aria-label="Cancel reply"
+                // Keeps the cursor in the message.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setReply(null)}
+                className="size-11 shrink-0 rounded-xl text-xl leading-none text-muted hover:bg-curb hover:text-ink"
+              >
+                ×
+              </button>
+            </div>
           )}
           <div className="flex items-end gap-2">
             <button
@@ -441,6 +555,15 @@ export function ChatPanel({
             </button>
           </div>
         </form>
+      )}
+      {menu && (
+        <MessageMenu
+          x={menu.x}
+          y={menu.y}
+          choices={choicesFor(menu.message)}
+          onChoose={(choice) => choose(choice, menu.message)}
+          onClose={() => setMenu(null)}
+        />
       )}
     </section>
   );

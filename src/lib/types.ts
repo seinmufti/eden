@@ -12,7 +12,12 @@ export type Message = {
   created_at: string;
   /** The people it mentions, with the names they had then. */
   mentions?: Person[];
+  /** The message it answers. Null once that one is gone. */
+  reply?: Quote | null;
 };
+
+/** The beginning of a message, shown with an answer to it. */
+export type Quote = Pick<Message, "id" | "user_id" | "author_name" | "body">;
 
 /** One of ours that isn't saved yet, so its id is a made-up one below zero. `problem` is why it failed. */
 export type Unsent = Message & { problem: string | null };

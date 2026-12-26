@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import type { Like, Message } from "@/lib/types";
+import type { Like, Message, Person, Quote } from "@/lib/types";
 import { ChatPanel } from "./ChatPanel";
 import { Face } from "./Faces";
 import { MicIcon } from "./icons";
@@ -17,9 +17,9 @@ export function QuietDude({ me, voice, guest, actions }: { me: string; voice: bo
   const [messages, setMessages] = useState<Message[]>([]);
   const lastId = useRef(0);
 
-  function keep(body: string) {
+  function keep(body: string, _: Person[], reply: Quote | null) {
     const id = ++lastId.current;
-    setMessages((current) => [...current, { id, user_id: me, author_name: "You", body, created_at: new Date().toISOString() }]);
+    setMessages((current) => [...current, { id, user_id: me, author_name: "You", body, created_at: new Date().toISOString(), reply }]);
   }
 
   return (

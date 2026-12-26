@@ -67,6 +67,12 @@ export const SmileIcon = ({ className }: Props) => (
   </svg>
 );
 
+export const ReplyIcon = ({ className }: Props) => (
+  <svg {...line} className={className}>
+    <path d="M9 17l-5-5 5-5M4 12h10a6 6 0 0 1 6 6v1" />
+  </svg>
+);
+
 export const HeartIcon = ({ className, filled = false }: Props & { filled?: boolean }) => (
   <svg {...line} fill={filled ? "currentColor" : "none"} className={className}>
     <path d="M20.840 4.610a5.500 5.500 0 0 0-7.780 0L12 5.670l-1.060-1.060a5.500 5.500 0 0 0-7.780 7.780L12 21.230l8.840-8.840a5.500 5.500 0 0 0 0-7.780z" />

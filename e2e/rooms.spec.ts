@@ -234,7 +234,7 @@ test("messages can be liked with the heart or a double click", async ({ guest })
   await say(ash, text);
   const row = (page: Page) => page.getByText(text, { exact: true }).locator("..");
   await expect(row(ash)).toBeVisible();
-  await expect(row(ash).getByRole("button")).toHaveCount(0); // Not your own.
+  await expect(row(ash).getByRole("button", { name: /^Like/ })).toHaveCount(0); // Not your own.
   const heart = row(birch).getByRole("button", { name: /^Like/ });
   await expect(heart).toHaveAttribute("aria-pressed", "false");
   await heart.click();
@@ -442,4 +442,97 @@ test("people in a room can be mentioned", async ({ guest }) => {
   await expect(names).toHaveCount(0);
   await box.press("Enter");
   await expect(birch.getByRole("log").getByText("@b", { exact: true })).toBeVisible();
+});
+
+test("a message has a menu to reply, mention, like and copy", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  await expect(ash.getByText("2 here")).toBeVisible();
+  await say(birch, "who likes tea?");
+  const box = ash.getByLabel("Message", { exact: true });
+  const tea = ash.getByRole("log").locator("p[dir]", { hasText: "who likes tea?" });
+  const menu = ash.getByRole("dialog", { name: "Message options" });
+  const pick = async (name: string) => {
+    await tea.click({ button: "right" });
+    await menu.getByRole("button", { name, exact: true }).click();
+    await expect(menu).toHaveCount(0);
+  };
+
+  await tea.click({ button: "right" });
+  await expect(menu.getByRole("button")).toHaveText(["Reply", "Mention", "Like", "Copy", "Block or report"]);
+  await ash.screenshot({ path: "test-results/message-menu.png" });
+  await ash.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await pick("Reply");
+  await expect(box).toBeFocused();
+  await expect(ash.getByText("Replying to Birch")).toBeVisible();
+  await box.press("Escape");
+  await expect(ash.getByText("Replying to Birch")).toHaveCount(0);
+  await pick("Reply");
+  await ash.screenshot({ path: "test-results/replying.png" });
+  await box.pressSequentially("me!");
+  await box.press("Enter");
+  await expect(ash.getByText("Replying to Birch")).toHaveCount(0);
+  const quote = birch.getByRole("button", { name: "Reply to you: who likes tea?" });
+  await expect(quote).toBeVisible();
+  await quote.click();
+  await birch.screenshot({ path: "test-results/replied.png" });
+
+  // The button beside the heart, on your own messages too.
+  await tea.locator("..").getByRole("button", { name: "Reply" }).click();
+  await expect(ash.getByText("Replying to Birch")).toBeVisible();
+  await expect(box).toBeFocused();
+  await ash.getByRole("button", { name: "Cancel reply" }).click();
+  await ash.getByRole("log").locator("p[dir]", { hasText: "me!" }).locator("..").getByRole("button", { name: "Reply" }).click();
+  await expect(ash.getByText("Replying to yourself")).toBeVisible();
+  await ash.getByRole("button", { name: "Cancel reply" }).click();
+
+  await pick("Like");
+  await expect(birch.getByRole("img", { name: "1 like" })).toBeVisible();
+  await pick("Mention");
+  await expect(box).toHaveValue("@Birch ");
+  await expect(box).toBeFocused();
+  await ash.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await pick("Copy");
+  expect(await ash.evaluate(() => navigator.clipboard.readText())).toBe("who likes tea?");
+  await pick("Block or report");
+  await expect(ash.getByRole("button", { name: "Report", exact: true })).toBeVisible();
+});
+
+test("holding a message on a phone opens its menu", async ({ guest, browser }) => {
+  const birch = await guest("Birch");
+  const context = await browser.newContext({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+  const ash = await context.newPage();
+  await ash.goto("/");
+  await ash.getByLabel("Nickname").fill("Ash");
+  await ash.getByLabel("I'm 18 or older").check();
+  await ash.getByRole("button", { name: "Start strolling" }).click();
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  await say(birch, "hold me");
+  const message = ash.getByRole("log").locator("p[dir]", { hasText: "hold me" });
+  await expect(message).toBeVisible();
+  const { x, y, width, height } = (await message.boundingBox())!;
+  const at = { x: x + width / 2, y: y + height / 2 };
+  const touch = await context.newCDPSession(ash);
+  const menu = ash.getByRole("dialog", { name: "Message options" });
+
+  // Moving the finger is scrolling.
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y - 40 }] });
+  await ash.waitForTimeout(700);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(menu).toHaveCount(0);
+
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await expect(menu).toBeVisible();
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await ash.waitForTimeout(500);
+  await expect(menu).toBeVisible(); // Letting go doesn't close it, or choose anything.
+  await ash.screenshot({ path: "test-results/message-menu-phone.png" });
+  await menu.getByRole("button", { name: "Reply" }).tap();
+  await expect(ash.getByText("Replying to Birch")).toBeVisible();
+  await ash.screenshot({ path: "test-results/replying-phone.png" });
+  await ash.goto("about:blank");
+  await context.close();
 });

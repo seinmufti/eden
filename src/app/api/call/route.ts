@@ -11,7 +11,7 @@ const ACTIONS = new Map([
   ["room_sync", ["room", "after"]],
   ["leave_room", ["room"]],
   ["close_room", ["room"]],
-  ["send_message", ["room", "body", "mentions"]],
+  ["send_message", ["room", "body", "mentions", "reply"]],
   ["like_message", ["room", "message", "liked"]],
   ["set_typing", ["room", "typing"]],
   ["find_match", ["mode"]],

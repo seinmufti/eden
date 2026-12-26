@@ -5,7 +5,7 @@ import { BASE_PATH } from "./base-path";
 import { call, callOnClose } from "./call";
 import { explain } from "./errors";
 import { every } from "./ticker";
-import type { Like, Member, Message, Person, Unsent, Vote } from "./types";
+import type { Like, Member, Message, Person, Quote, Unsent, Vote } from "./types";
 
 const SYNC_MS = 2_000;
 const LIVELY_SYNC_MS = 700; // While people are talking.
@@ -157,8 +157,9 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
 
   /** Returns what went wrong, or null once sent. */
   const deliver = useCallback(
-    async ({ id, body, mentions }: Unsent) => {
-      const attempt = () => call<Message>("send_message", { room, body, mentions: mentions?.map((person) => person.id) }, SEND_GIVE_UP_MS);
+    async ({ id, body, mentions, reply }: Unsent) => {
+      const args = { room, body, mentions: mentions?.map((person) => person.id), reply: reply?.id };
+      const attempt = () => call<Message>("send_message", args, SEND_GIVE_UP_MS);
       // Sending clears "typing", so it has to arrive after it.
       typingSince.current = 0;
       await typingCall.current;
@@ -192,8 +193,8 @@ export function useRoom(room: string, kind: "public" | "match", me: string) {
 
   /** Shows at once, and says so on the message if it fails. */
   const send = useCallback(
-    (body: string, mentions: Person[]) => {
-      const message = { id: --lastUnsent.current, user_id: me, author_name: "", body, created_at: new Date().toISOString(), mentions, problem: null };
+    (body: string, mentions: Person[], reply: Quote | null) => {
+      const message = { id: --lastUnsent.current, user_id: me, author_name: "", body, created_at: new Date().toISOString(), mentions, reply, problem: null };
       setUnsent((current) => [...current, message]);
       queue(message);
     },

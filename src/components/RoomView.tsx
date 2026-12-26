@@ -71,7 +71,10 @@ export function RoomView({
   }, []);
 
   const visible = useMemo(
-    () => messages.filter((message) => !message.user_id || !blocked.has(message.user_id)),
+    () =>
+      messages
+        .filter((message) => !message.user_id || !blocked.has(message.user_id))
+        .map((message) => (message.reply?.user_id && blocked.has(message.reply.user_id) ? { ...message, reply: null } : message)),
     [messages, blocked],
   );
   useTabNotice(visible, me, kind === "match", connected);

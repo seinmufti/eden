@@ -54,8 +54,9 @@ export function useTabNotice(messages: Message[], me: string, isMatch: boolean, 
       const since = seen.current ?? 0;
       const news = messages.filter(({ id, user_id }) => id > since && user_id !== me);
       const count = news.length;
-      const mention = news.findLast(({ mentions }) => mentions?.some(({ id }) => id === me));
-      if (mention) show(`${mention.author_name} mentioned you`);
+      const mentionsMe = ({ mentions }: Message) => mentions?.some(({ id }) => id === me);
+      const forMe = news.findLast((message) => mentionsMe(message) || message.reply?.user_id === me);
+      if (forMe) show(`${forMe.author_name} ${mentionsMe(forMe) ? "mentioned" : "replied to"} you`);
       else if (count) show(count === 1 ? "(1) New message" : `(${count}) New messages`);
       else show(seenMatch.current ? null : "Someone's here!");
     };
