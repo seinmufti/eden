@@ -1,7 +1,8 @@
 /** `nickname` is the name to show: a guest's nickname, or an account's username. */
 export type Person = { id: string; nickname: string };
 
-export type Member = Person & { typing: boolean };
+/** `friendship` is null for strangers. "asked" means they asked us. */
+export type Member = Person & { typing: boolean; friendship: "sent" | "asked" | "friends" | null };
 
 export type Message = {
   id: number;

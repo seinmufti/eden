@@ -8,7 +8,6 @@ import { useRoom } from "@/lib/useRoom";
 import { useTabNotice } from "@/lib/useTabNotice";
 import { Face, roomColor } from "./Faces";
 import { ChatPanel } from "./ChatPanel";
-import { FriendRequests } from "./FriendRequests";
 import { PersonDialog } from "./PersonDialog";
 import { SaveFriends } from "./SaveFriends";
 import { VoicePanel } from "./VoicePanel";
@@ -40,7 +39,10 @@ export function RoomView({
   whenEnded?: ReactNode;
 }) {
   const { messages, unsent, likes, like, members, connected, ended, problem, send, resend, discard, setTyping } = useRoom(roomId, kind, me);
-  const { friends, act } = useFriends(accounts !== "off");
+  const relations = members.map(({ id, friendship }) => `${id}:${friendship}`).join();
+  const { friends, act } = useFriends(accounts !== "off", relations);
+  const [friendsBefore, setFriendsBefore] = useState<ReadonlySet<string> | null>(null);
+  if (friends && !friendsBefore) setFriendsBefore(new Set(friends.friends.map(({ id }) => id)));
   const [person, setPerson] = useState<Person | null>(null);
   const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
   const [knowsBlocked, setKnowsBlocked] = useState(false);
@@ -114,14 +116,6 @@ export function RoomView({
         )}
         {actions}
       </header>
-      {friends && friends.requests.length > 0 && (
-        <div className="max-h-40 shrink-0 overflow-y-auto px-3 pt-3 sm:px-6">
-          <FriendRequests
-            requests={friends.requests}
-            onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
-          />
-        </div>
-      )}
 
       {/* Never in the middle of a call. The home page asks too. */}
       {friends?.guest && friends.friends.length > 0 && (!voice || ended) && <SaveFriends friends={friends.friends} />}
@@ -183,6 +177,9 @@ export function RoomView({
               onDiscard={discard}
               onTyping={setTyping}
               onPerson={setPerson}
+              requests={friends?.requests}
+              onAnswer={({ id }, accept) => void act(accept ? "accept_friend" : "remove_friend", { user: id })}
+              newFriends={friends?.friends.filter(({ id }) => friendsBefore && !friendsBefore.has(id))}
             />
             {ended && (
               <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">

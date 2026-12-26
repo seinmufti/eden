@@ -32,7 +32,7 @@ export function SaveFriends({ friends }: { friends: Person[] }) {
       <p className="min-w-0 flex-1 basis-48 break-words">
         {friends.length === 1 ? (
           <>
-            You and <strong>{friends[0].nickname}</strong> are friends. Create an account so you don&apos;t lose them.
+            Create an account so you don&apos;t lose <strong>{friends[0].nickname}</strong>.
           </>
         ) : (
           <>Create an account so you don&apos;t lose your {friends.length} friends.</>

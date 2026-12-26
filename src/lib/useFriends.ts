@@ -7,8 +7,8 @@ import type { Friends } from "./types";
 
 const REFRESH_MS = 10_000;
 
-/** Friends and requests, kept up to date. `friends` is null until they have loaded. */
-export function useFriends(enabled = true) {
+/** Friends and requests, kept up to date, and at once when `news` changes. `friends` is null until they have loaded. */
+export function useFriends(enabled = true, news = "") {
   const [friends, setFriends] = useState<Friends | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -28,7 +28,7 @@ export function useFriends(enabled = true) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [enabled, refresh]);
+  }, [enabled, refresh, news]);
 
   /** Returns what went wrong, or null. */
   const act = useCallback(

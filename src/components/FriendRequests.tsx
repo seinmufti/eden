@@ -22,7 +22,7 @@ export function FriendRequests({
               Accept
             </button>
             <button onClick={() => onAnswer(person, false)} className="h-9 rounded-lg px-3 font-semibold hover:bg-white/15">
-              Decline
+              Ignore
             </button>
           </div>
         </li>
