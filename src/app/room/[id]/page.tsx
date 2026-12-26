@@ -25,7 +25,7 @@ async function Room({ params }: { params: Promise<{ id: string }> }) {
   const { id: me, status } = await requireVisitor();
   if (!UUID.test(id)) notFound();
   const room = (await callAs<RoomSummary[]>(me, "list_rooms")).find((r) => r.id === id);
-  if (!room) notFound();
+  if (!room || (room.voice && !voiceIsSetUp())) notFound();
   return (
     <TopicRoom
       key={room.id}
@@ -33,7 +33,7 @@ async function Room({ params }: { params: Promise<{ id: string }> }) {
       name={room.name}
       me={me}
       nickname={status.nickname}
-      voice={voiceIsSetUp()}
+      voice={room.voice}
       accounts={accountsFor(status)}
     />
   );

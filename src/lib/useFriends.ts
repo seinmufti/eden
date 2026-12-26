@@ -5,10 +5,9 @@ import { call } from "./call";
 import { explain } from "./errors";
 import type { Friends } from "./types";
 
-const REFRESH_MS = 10_000;
 
 /** Friends and requests, kept up to date. `friends` is null until they have loaded. */
-export function useFriends(enabled = true) {
+export function useFriends(enabled = true, refreshMs = 10_000) {
   const [friends, setFriends] = useState<Friends | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -21,14 +20,14 @@ export function useFriends(enabled = true) {
     if (!enabled) return;
     const check = () => !document.hidden && void refresh();
     const first = setTimeout(check);
-    const timer = setInterval(check, REFRESH_MS);
+    const timer = setInterval(check, refreshMs);
     document.addEventListener("visibilitychange", check);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [enabled, refresh]);
+  }, [enabled, refresh, refreshMs]);
 
   /** Returns what went wrong, or null. */
   const act = useCallback(

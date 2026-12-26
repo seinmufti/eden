@@ -37,7 +37,7 @@ export function VoiceStage({
     if (hidden.has(id)) return "blocked";
     if (!speakers) return null;
     const speaker = inVoice.get(id);
-    if (!speaker) return "chat only";
+    if (!speaker) return "not connected";
     return speaker.muted ? "listening" : speaker.speaking ? "speaking" : "mic on";
   }
 
@@ -51,9 +51,9 @@ export function VoiceStage({
           const now = status(person.id);
           const color = faceColor(person.nickname);
           const speaking = now === "speaking";
-          const away = now === "blocked" || now === "chat only";
+          const away = now === "blocked" || now === "not connected";
           return (
-            <li key={person.id} className={`w-16 short:sm:w-20 ${tileWidth(everyone.length)}`}>
+            <li key={person.id} className={`w-24 short:sm:w-20 ${tileWidth(everyone.length)}`}>
               <button
                 disabled={person.id === me}
                 onClick={() => onPerson(person)}
@@ -62,7 +62,7 @@ export function VoiceStage({
               >
                 <Face
                   name={person.nickname}
-                  className={`size-12 sm:aspect-square sm:h-[38%] sm:max-h-28 sm:w-auto short:sm:size-11 ${away ? "opacity-40" : ""}`}
+                  className={`size-18 sm:aspect-square sm:h-[38%] sm:max-h-28 sm:w-auto short:sm:size-11 ${away ? "opacity-40" : ""}`}
                 />
                 <span className="flex max-w-full flex-col items-center leading-tight">
                   <span className="max-w-full truncate text-sm font-semibold lg:text-base short:sm:text-sm">

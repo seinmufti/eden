@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Overpass } from "next/font/google";
+import { UpdateScreen } from "@/components/UpdateScreen";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -21,7 +22,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${overpass.variable} antialiased`}>
-      <body className="flex min-h-svh flex-col font-sans">{children}</body>
+      <body className="flex min-h-svh flex-col font-sans">
+        {children}
+        <UpdateScreen />
+      </body>
     </html>
   );
 }

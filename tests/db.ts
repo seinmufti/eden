@@ -27,7 +27,8 @@ export async function newGuest(nickname = "Fern") {
 }
 
 export async function publicRoom() {
-  const { rows } = await pool.query("select id from rooms where name = 'The Porch'");
+  // A new one each time, because the files run at the same time and a room has ten places.
+  const { rows } = await pool.query("insert into rooms (kind, name) values ('public', 'Test ' || left(gen_random_uuid()::text, 13)) returning id");
   return rows[0].id as string;
 }
 

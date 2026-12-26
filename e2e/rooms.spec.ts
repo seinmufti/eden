@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { say, sql, test } from "./people";
+import { openRooms, say, sql, test } from "./people";
 
 // Each test uses its own room, because these run alongside the matching tests.
+test.beforeAll(() => openRooms(["The Porch", "Night Owls", "Language Swap"]));
 test.beforeEach(() =>
   sql("delete from messages m using rooms r where r.id = m.room_id and r.name in ('The Porch', 'Night Owls')"),
 );
@@ -41,6 +42,69 @@ test("two people talk in a room and see each other come and go", async ({ guest,
 
   await birch.close();
   await expect(ash.getByText("Just you here")).toBeVisible();
+});
+
+test("the public chat is only for typing, and people there can be added", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await ash.screenshot({ path: "test-results/two-rooms.png" });
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Public chat/ }).click();
+  await expect(ash.getByText("2 here")).toBeVisible();
+  await expect(ash.getByRole("region", { name: "Voice" })).toHaveCount(0);
+  await say(ash, "typing only");
+  await expect(birch.getByText("typing only")).toBeVisible();
+  await birch.getByRole("region", { name: "People here" }).getByRole("button", { name: "Ash" }).click();
+  await birch.getByRole("button", { name: "Add friend" }).click();
+  await expect(ash.getByText("Birch wants to be friends")).toBeVisible({ timeout: 20_000 });
+  await ash.screenshot({ path: "test-results/public-chat.png" });
+  await ash.setViewportSize({ width: 375, height: 700 });
+  await ash.screenshot({ path: "test-results/public-chat-phone.png" });
+});
+
+test("friends write each other in small chats at the bottom", async ({ guest }) => {
+  test.setTimeout(100_000);
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  const names = [`Rowan${Date.now() % 1e6}`, `Linden${Date.now() % 1e6}`];
+  await sql("update profiles set nickname = $1 where id = (select id from profiles where nickname = 'Ash' order by created_at desc limit 1)", [names[0]]);
+  await sql("update profiles set nickname = $1 where id = (select id from profiles where nickname = 'Birch' order by created_at desc limit 1)", [names[1]]);
+  await sql("insert into friendships (requester_id, addressee_id, status) select a.id, b.id, 'accepted' from profiles a, profiles b where a.nickname = $1 and b.nickname = $2", names);
+  const chat = (page: Page, name: string) => page.getByRole("region", { name: `Chat with ${name}` });
+  const write = async (page: Page, name: string, text: string) => {
+    await chat(page, name).getByRole("textbox").fill(text);
+    await chat(page, name).getByRole("textbox").press("Enter");
+  };
+
+  await ash.getByRole("button", { name: `Message ${names[1]}` }).click();
+  await write(ash, names[1], "psst");
+  await expect(chat(birch, names[0]).getByText("psst")).toBeVisible({ timeout: 20_000 }); // Opens by itself.
+  await write(birch, names[0], "what's up?");
+  await expect(chat(ash, names[1]).getByText("what's up?")).toBeVisible();
+  await expect(chat(ash, names[1]).getByRole("textbox")).toHaveValue("");
+  await ash.screenshot({ path: "test-results/friend-chat.png" });
+
+  // Folded, opened and closed. A closed one comes back with the next message, not with an old one.
+  await chat(ash, names[1]).getByRole("button", { expanded: true }).click();
+  await expect(chat(ash, names[1]).getByRole("textbox")).toHaveCount(0);
+  await chat(ash, names[1]).getByRole("button", { expanded: false }).click();
+  await expect(chat(ash, names[1]).getByText("what's up?")).toBeVisible();
+  await chat(ash, names[1]).getByRole("button", { name: /Close/ }).click();
+  await ash.waitForTimeout(6_000);
+  await expect(chat(ash, names[1])).toHaveCount(0);
+  await write(birch, names[0], "still there?");
+  await expect(chat(ash, names[1]).getByText("still there?")).toBeVisible({ timeout: 20_000 });
+
+  // On a phone it doesn't cover the page by itself.
+  await ash.setViewportSize({ width: 375, height: 700 });
+  await chat(ash, names[1]).getByRole("button", { name: /Close/ }).click();
+  await write(birch, names[0], "one for later");
+  const friends = ash.getByRole("region", { name: "Friends" });
+  await expect(friends.getByText("New", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(chat(ash, names[1])).toHaveCount(0);
+  await friends.scrollIntoViewIfNeeded();
+  await ash.screenshot({ path: "test-results/friend-chat-new.png" });
+  await friends.getByRole("button", { name: `Message ${names[1]}` }).click();
+  await expect(chat(ash, names[1]).getByText("one for later")).toBeVisible();
+  await expect(friends.getByText("New", { exact: true })).toHaveCount(0);
+  await ash.screenshot({ path: "test-results/friend-chat-phone.png" });
 });
 
 test("the list shows names and places taken, and a full room says so", async ({ guest }) => {
@@ -153,16 +217,14 @@ test("blocking hides someone in a room and can be undone", async ({ guest }) => 
 test("voice stays out of sight until it is set up", async ({ guest }) => {
   test.skip(Boolean(process.env.LIVEKIT_URL), "LiveKit is set up");
   const ash = await guest("Ash");
-  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Big Questions/ }).click();
-  await expect(ash.getByText("Just you here")).toBeVisible();
-  await expect(ash.getByRole("button", { name: "Join voice" })).toHaveCount(0);
-  await ash.goto("/");
+  await expect(ash.getByRole("link", { name: /Public chat/ })).toBeVisible();
+  await expect(ash.getByRole("link", { name: /Public voice/ })).toHaveCount(0);
   await expect(ash.getByRole("link", { name: "Meet someone by voice" })).toHaveCount(0);
 });
 
 test("messages can be liked with the heart or a double click", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls|Gaming/ }).first().click();
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).first().click();
   const text = `Like me ${Date.now()}`;
   await say(ash, text);
   const row = (page: Page) => page.getByText(text, { exact: true }).locator("..");

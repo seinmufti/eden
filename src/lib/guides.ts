@@ -16,7 +16,7 @@ export const GUIDES = {
     link: "Talk to strangers",
     title: "Talk to strangers online: free stranger chat | Stroll",
     description:
-      "Chat with strangers for free on Stroll. Get matched 1-on-1 by text or voice, or join a group room. No sign-up and nothing to install.",
+      "Chat with strangers for free on Stroll. Get matched 1-on-1 by text or voice, or join a public room. No sign-up and nothing to install.",
     heading: "Talk to strangers online",
     intro:
       "Stroll is a free stranger chat in your browser. Pick a nickname, choose text or voice, and it looks for someone else who wants to talk right now.",
@@ -32,8 +32,8 @@ export const GUIDES = {
       {
         heading: "Rather not go one-on-one?",
         text: [
-          "Group rooms are open to anyone and have both voice and text. Each has its own theme, such as games, music, big questions or practising a language.",
-          "You can see how many people are in a room before you join, so you can go where the talking is.",
+          "There are two public rooms open to anyone: one for talking out loud and one for typing.",
+          "You can see how many people are in each one before you join, and add anyone you like as a friend.",
         ],
       },
       {
@@ -52,7 +52,7 @@ export const GUIDES = {
       },
     ],
     questions: [
-      { question: "Is it free?", answer: "Yes. Matching, group rooms, voice and text are all free." },
+      { question: "Is it free?", answer: "Yes. Matching, public rooms, voice and text are all free." },
       { question: "Do I need an account?", answer: "No. Guests only pick a nickname. An account is there if you want to keep your name and your friends." },
       { question: "Is it anonymous?", answer: "Other people only see the nickname you pick. Chats can be reviewed by Stroll to deal with abuse." },
       {
@@ -83,21 +83,21 @@ export const GUIDES = {
         text: [
           "Background noise such as fans, traffic and typing is filtered out. You can turn that off if you want to play music or whistle.",
           "You choose your microphone, set how loud you need to be to be heard, and mute yourself at any time.",
-          "There's a text chat next to every call, for links and for anything that's hard to spell out loud.",
+          "There's a text chat next to every 1-on-1 call, for links and for anything that's hard to spell out loud.",
         ],
       },
       {
         heading: "One person or a group",
         text: [
           "For a 1-on-1 call, choose voice and wait to be matched. Press Next to move on to someone else.",
-          "Group rooms are voice rooms too. They have a limited number of places, so there's space for everyone to speak.",
+          "The public voice room is for talking with several people at once. It has a limited number of places, so there's space for everyone to speak.",
         ],
       },
     ],
     questions: [
       { question: "Are calls recorded?", answer: "No. Stroll doesn't record voice. What you type in the chat is kept for a limited time and can be reviewed." },
       { question: "Do I need an app?", answer: "No. It runs in the browser on a phone or a computer. Your browser asks for the microphone the first time." },
-      { question: "Can I join without a microphone?", answer: "Yes. Choose text instead, or join a group room and use its chat." },
+      { question: "Can I join without a microphone?", answer: "Yes. Choose text instead, or join the public chat." },
     ],
   },
   omegle: {
@@ -105,7 +105,7 @@ export const GUIDES = {
     link: "Omegle alternative",
     title: "An Omegle alternative with voice, text and no video | Stroll",
     description:
-      "Omegle shut down in 2023. Stroll is a free alternative for meeting strangers by voice or text, with blocking, reporting and group rooms.",
+      "Omegle shut down in 2023. Stroll is a free alternative for meeting strangers by voice or text, with blocking, reporting and public rooms.",
     heading: "An Omegle alternative without the video",
     intro:
       "Omegle closed in November 2023. If you miss being one click away from a conversation with a stranger, Stroll does that part, by voice or text.",
@@ -122,7 +122,7 @@ export const GUIDES = {
         text: [
           "There's no video at all. You talk or you type.",
           "People have nicknames, and you can add someone as a friend, so a good conversation doesn't have to be the only one.",
-          "There are group rooms as well, for when you'd rather listen in first.",
+          "There are public rooms as well, for when you'd rather be in a group.",
           "You can block or report anyone from their name, and people who break the rules get banned.",
         ],
       },

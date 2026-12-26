@@ -71,7 +71,7 @@ export function RoomView({
   );
   useTabNotice(visible, me, kind === "match");
   const others = members.filter(({ id }) => id !== me);
-  // Topic rooms are for talking out loud, with the text chat beside it.
+  // The public voice room is only for talking, and the public chat only for typing.
   const stage = kind === "public" && voice;
   const partner = kind === "match" ? others[0] : undefined;
 
@@ -131,9 +131,9 @@ export function RoomView({
           {problem}
         </p>
       ) : (
-        <div className={`flex min-h-0 flex-1 flex-col ${stage ? "sm:flex-row" : "sm:flex-row-reverse"}`}>
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row-reverse">
           {stage && (
-            <div className="flex max-h-[48%] min-h-0 min-w-0 flex-col sm:max-h-none sm:flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <VoicePanel roomId={roomId} me={me} direct={false} ready={connected && knowsBlocked} hidden={blocked} people={members} onPerson={setPerson} />
             </div>
           )}
@@ -163,34 +163,36 @@ export function RoomView({
               )}
             </aside>
           )}
-          <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${stage ? "sm:w-72 sm:flex-none lg:w-96" : ""}`}>
-            {!connected && !ended && (
-              <p role="status" className="mx-auto w-full max-w-4xl px-4 pt-3 text-muted sm:px-6">
-                Connecting…
-              </p>
-            )}
-            <ChatPanel
-              messages={visible}
-              unsent={unsent}
-              likes={likes}
-              onLike={like}
-              me={me}
-              closed={ended}
-              empty={kind === "match" ? "You're both here. Say hello." : "It's quiet. Say something to start."}
-              typing={others.filter(({ id, typing }) => typing && !blocked.has(id)).map(({ nickname }) => nickname)}
-              onSend={send}
-              onResend={resend}
-              onDiscard={discard}
-              onTyping={setTyping}
-              onPerson={setPerson}
-            />
-            {ended && (
-              <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">
-                <p className="flex-1">This conversation has ended.</p>
-                {whenEnded}
-              </div>
-            )}
-          </div>
+          {!stage && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {!connected && !ended && (
+                <p role="status" className="mx-auto w-full max-w-4xl px-4 pt-3 text-muted sm:px-6">
+                  Connecting…
+                </p>
+              )}
+              <ChatPanel
+                messages={visible}
+                unsent={unsent}
+                likes={likes}
+                onLike={like}
+                me={me}
+                closed={ended}
+                empty={kind === "match" ? "You're both here. Say hello." : "It's quiet. Say something to start."}
+                typing={others.filter(({ id, typing }) => typing && !blocked.has(id)).map(({ nickname }) => nickname)}
+                onSend={send}
+                onResend={resend}
+                onDiscard={discard}
+                onTyping={setTyping}
+                onPerson={setPerson}
+              />
+              {ended && (
+                <div role="status" className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-4 p-4 sm:px-6">
+                  <p className="flex-1">This conversation has ended.</p>
+                  {whenEnded}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

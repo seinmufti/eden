@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
     "db:migrate": "node --env-file=.env.local db/migrate.mjs",
+    "updating": "node --env-file=.env.local db/updating.mjs",
     "visits": "node --env-file=.env.local db/visits.mjs"
   },
   "dependencies": {

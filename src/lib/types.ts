@@ -17,9 +17,13 @@ export type Unsent = Message & { problem: string | null };
 /** How many people like a message, and whether we do. */
 export type Like = { id: number; count: number; mine: boolean };
 
-export type RoomSummary = { id: string; name: string; people: number; limit: number };
+/** People talk in a `voice` room and type in the others. */
+export type RoomSummary = { id: string; name: string; voice: boolean; people: number; limit: number };
 
-export type Friend = Person & { guest: boolean; online: boolean; room: { id: string; name: string } | null };
+/** `unread` is the newest private message from them we haven't read. */
+export type Friend = Person & { guest: boolean; online: boolean; room: { id: string; name: string } | null; unread: number | null };
+
+export type DirectMessage = { id: number; mine: boolean; body: string; created_at: string };
 
 /** `guest` is whether we are one ourselves. */
 export type Friends = { guest: boolean; friends: Friend[]; requests: Person[]; sent: string[] };
@@ -29,7 +33,7 @@ export type MatchMode = "voice" | "text";
 export type MatchCounts = Record<MatchMode, { searching: number; chatting: number }>;
 
 export type LiveNow = {
-  rooms: (RoomSummary & { names: string[] })[];
+  rooms: (Omit<RoomSummary, "voice"> & { names: string[] })[];
 };
 
 export type Status = {

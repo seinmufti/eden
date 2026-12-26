@@ -2,7 +2,7 @@ import { expect, test as base, type BrowserContext, type Page } from "@playwrigh
 import { Client } from "pg";
 
 export async function sql(query: string, params: unknown[] = []) {
-  const client = new Client("postgresql://postgres:postgres@localhost:54331/postgres");
+  const client = new Client(`postgresql://postgres:postgres@localhost:${process.env.E2E_DB_PORT ?? "54331"}/postgres`);
   await client.connect();
   try {
     return (await client.query(query, params)).rows;
@@ -53,3 +53,11 @@ export async function pair(a: Page, b: Page) {
   await lookForText(b);
   for (const page of [a, b]) await expect(page.getByText("You're both here. Say hello.")).toBeVisible();
 }
+
+/** Opens rooms only the tests use, because the files run at the same time. */
+export const openRooms = (names: string[], voice = false) =>
+  sql(
+    `insert into rooms (kind, name, voice) select 'public', name, $2 from unnest($1::text[]) name
+     on conflict (lower(name)) where kind = 'public' do update set ended_at = null, voice = excluded.voice`,
+    [names, voice],
+  );
