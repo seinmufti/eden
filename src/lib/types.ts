@@ -10,6 +10,8 @@ export type Message = {
   author_name: string;
   body: string;
   created_at: string;
+  /** The people it mentions, with the names they had then. */
+  mentions?: Person[];
 };
 
 /** One of ours that isn't saved yet, so its id is a made-up one below zero. `problem` is why it failed. */

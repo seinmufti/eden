@@ -360,3 +360,47 @@ test("guests are told now and then that an account keeps their friends", async (
   await ash.setViewportSize({ width: 375, height: 700 });
   await ash.screenshot({ path: "test-results/guest-tip.png" });
 });
+
+test("people in a room can be mentioned", async ({ guest }) => {
+  const [ash, birch, bilal] = [await guest("Ash"), await guest("Birch"), await guest("Bilal")];
+  for (const page of [ash, birch, bilal]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls/ }).click();
+  await expect(ash.getByText("3 here")).toBeVisible();
+  const box = ash.getByLabel("Message", { exact: true });
+  const names = ash.getByRole("listbox", { name: "People to mention" });
+  await box.pressSequentially("hey @");
+  await expect(names.getByRole("option")).toHaveCount(2);
+  await box.pressSequentially("bi");
+  await ash.setViewportSize({ width: 375, height: 700 });
+  await ash.screenshot({ path: "test-results/mention-list.png" });
+  await box.pressSequentially("r");
+  await expect(names.getByRole("option")).toHaveText(["Birch"]);
+  await box.press("Enter");
+  await expect(box).toHaveValue("hey @Birch ");
+  await expect(names).toHaveCount(0);
+  await birch.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await box.pressSequentially("look");
+  await box.press("Enter");
+  await expect(birch).toHaveTitle("Ash mentioned you · Stroll", { timeout: 20_000 });
+  for (const page of [ash, birch, bilal]) await expect(page.getByRole("log").locator("strong", { hasText: "@Birch" })).toBeVisible();
+  await birch.setViewportSize({ width: 375, height: 700 });
+  await birch.screenshot({ path: "test-results/mentioned.png" });
+
+  // From the person's own menu, for phones.
+  await ash.getByRole("region", { name: "People here" }).getByRole("button", { name: "Bilal" }).click();
+  await ash.getByRole("button", { name: "Mention", exact: true }).click();
+  await expect(box).toHaveValue("@Bilal ");
+  await expect(box).toBeFocused();
+  await box.pressSequentially("you too");
+  await box.press("Enter");
+  await expect(bilal.getByRole("log").locator("strong", { hasText: "@Bilal" })).toBeVisible();
+
+  // Closing the list leaves what was typed alone.
+  await box.pressSequentially("@b");
+  await box.press("Escape");
+  await expect(names).toHaveCount(0);
+  await box.press("Enter");
+  await expect(birch.getByRole("log").getByText("@b", { exact: true })).toBeVisible();
+});

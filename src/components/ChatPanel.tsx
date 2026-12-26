@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { EMOJIS, onlyEmojis } from "@/lib/emojis";
+import { mentionAt, mentionedIn, splitMentions } from "@/lib/mentions";
 import { Face } from "./Faces";
 import { FriendRequests } from "./FriendRequests";
 import { HeartIcon, SmileIcon } from "./icons";
@@ -31,6 +32,11 @@ const NONE_UNSENT: Unsent[] = [];
 const NOBODY: Person[] = [];
 const nothing = () => {};
 
+export type ChatHandle = {
+  /** Writes "@name" where the cursor is. */
+  mention: (person: Person) => void;
+};
+
 function GuestTip() {
   return (
     <p className="mt-3.5 text-center text-sm text-balance text-muted first:mt-0">
@@ -45,6 +51,7 @@ function GuestTip() {
 }
 
 export function ChatPanel({
+  ref,
   messages,
   unsent = NONE_UNSENT,
   likes,
@@ -62,7 +69,9 @@ export function ChatPanel({
   onAnswer = nothing,
   newFriends = NOBODY,
   guest = false,
+  people = NOBODY,
 }: {
+  ref?: Ref<ChatHandle>;
   messages: Message[];
   unsent?: Unsent[];
   likes: ReadonlyMap<number, Like>;
@@ -71,7 +80,7 @@ export function ChatPanel({
   empty: string;
   /** Names of the others who are typing. */
   typing: string[];
-  onSend: (body: string) => void;
+  onSend: (body: string, mentions: Person[]) => void;
   onResend?: (message: Unsent) => void;
   onDiscard?: (message: Unsent) => void;
   onLike: (message: number, liked: boolean) => void;
@@ -84,6 +93,8 @@ export function ChatPanel({
   newFriends?: Person[];
   /** Shows the tip about accounts. Turn it on once the messages have loaded. */
   guest?: boolean;
+  /** Who can be mentioned. */
+  people?: Person[];
 }) {
   const [draft, setDraft] = useState("");
   const [picking, setPicking] = useState(false);
@@ -101,11 +112,20 @@ export function ChatPanel({
     return () => clearInterval(timer);
   }, [guest]);
   const lastTap = useRef({ id: 0, at: 0 });
-  const caret = useRef([0, 0]); // Where the next emoji goes.
+  const caret = useRef([0, 0]); // Where the next emoji or name goes.
+
+  // The "@na" being typed, and the people it could be. Escape or a pick closes the list for that "@".
+  const [naming, setNaming] = useState<ReturnType<typeof mentionAt>>(null);
+  const [settled, setSettled] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const picked = useRef(new Set<string>());
+  const suggested =
+    naming && naming.start !== settled ? people.filter(({ nickname }) => nickname.toLowerCase().startsWith(naming.name.toLowerCase())) : [];
+  const chosen = suggested[Math.min(active, suggested.length - 1)];
 
   useEffect(() => {
     if (atBottom.current) list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages, unsent, picking, requests.length, newFriends.length, guest, tipUnder]);
+  }, [messages, unsent, picking, requests.length, newFriends.length, guest, tipUnder, suggested.length]);
 
   function submit() {
     const body = draft.trim();
@@ -114,7 +134,9 @@ export function ChatPanel({
     if (!picking || !matchMedia("(pointer: coarse)").matches) box.current?.focus();
     atBottom.current = true;
     setDraft("");
-    onSend(body);
+    follow("", 0);
+    onSend(body, mentionedIn(body, people, picked.current));
+    picked.current.clear();
   }
 
   /** Two quick taps or clicks on a message. Not every phone reports those as a double click. */
@@ -129,20 +151,67 @@ export function ChatPanel({
     onTyping(text.trim() !== "");
   }
 
-  function addEmoji(emoji: string) {
-    const [start, end] = caret.current.map((at) => Math.min(at, draft.length));
-    const text = draft.slice(0, start) + emoji + draft.slice(end);
-    if (text.length > LONGEST) return;
-    const after = start + emoji.length;
+  /** Keeps the list of names in step with the text before the cursor. */
+  function follow(text: string, cursor: number) {
+    const next = mentionAt(text, cursor);
+    if (next?.start !== naming?.start || next?.name !== naming?.name) {
+      setNaming(next);
+      setActive(0);
+    }
+    if (!next) setSettled(null);
+  }
+
+  /** Returns whether it still fit. */
+  function insert(added: string, start: number, end: number, focus = false) {
+    const text = draft.slice(0, start) + added + draft.slice(end);
+    if (text.length > LONGEST) return false;
+    const after = start + added.length;
     caret.current = [after, after];
     write(text);
     // Only while typing, because some phones open the keyboard for this.
     requestAnimationFrame(() => {
+      if (focus) box.current?.focus();
       if (document.activeElement === box.current) box.current?.setSelectionRange(after, after);
     });
+    return true;
   }
 
+  const selection = () => caret.current.map((at) => Math.min(at, draft.length));
+
+  function addEmoji(emoji: string) {
+    const [start, end] = selection();
+    insert(emoji, start, end);
+  }
+
+  function addName({ id, nickname }: Person, start: number, end: number) {
+    const space = start > 0 && !/\s/.test(draft[start - 1]) ? " " : "";
+    if (!insert(`${space}@${nickname} `, start, end, true)) return;
+    picked.current.add(id);
+    setNaming(null);
+    setSettled(start + space.length);
+  }
+
+  const pick = (person: Person) => naming && addName(person, naming.start, naming.start + 1 + naming.name.length);
+
+  useImperativeHandle(ref, () => ({
+    mention: (person) => {
+      const [start, end] = selection();
+      addName(person, start, end);
+    },
+  }));
+
   function onKeyDown(event: KeyboardEvent) {
+    if (chosen && !event.nativeEvent.isComposing) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      const picks = (event.key === "Enter" || event.key === "Tab") && !event.shiftKey;
+      if (step || picks || event.key === "Escape") {
+        event.preventDefault();
+        if (step) setActive((suggested.indexOf(chosen) + step + suggested.length) % suggested.length);
+        else if (picks) pick(chosen);
+        else setSettled(naming!.start);
+        return;
+      }
+    }
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     submit();
@@ -168,6 +237,7 @@ export function ChatPanel({
           {shown.map((message, index) => {
             const like = likes.get(message.id);
             const canLike = !closed && message.user_id !== me;
+            const forMe = message.mentions?.some(({ id }) => id === me);
             return (
               <Fragment key={message.id}>
                 <div
@@ -203,10 +273,20 @@ export function ChatPanel({
                       // A double click likes it, rather than selecting a word.
                       onMouseDown={canLike ? (event) => event.detail > 1 && event.preventDefault() : undefined}
                       className={`max-w-[min(85%,65ch)] min-w-0 touch-manipulation rounded-xl px-3.5 py-1.5 break-words whitespace-pre-wrap ${onlyEmojis(message.body) ? "pt-2.5 pb-0.5 text-4xl" : ""} ${message.problem === null ? "opacity-60" : ""} ${
-                        message.user_id === me ? "bg-mint" : "bg-paper"
+                        message.user_id === me ? "bg-mint" : forMe ? "bg-pink/40" : "bg-paper"
                       }`}
                     >
-                      {message.body}
+                      {message.mentions?.length
+                        ? splitMentions(message.body, message.mentions).map(({ text, person }, part) =>
+                            person ? (
+                              <strong key={part} className={message.user_id === me ? "" : "text-alert"}>
+                                {text}
+                              </strong>
+                            ) : (
+                              text
+                            ),
+                          )
+                        : message.body}
                     </p>
                     {canLike ? (
                       <button
@@ -295,6 +375,25 @@ export function ChatPanel({
               ))}
             </div>
           )}
+          {chosen && (
+            <ul id="names" role="listbox" aria-label="People to mention" className="mb-2 max-h-[min(13rem,30svh)] overflow-y-auto rounded-xl border border-line bg-paper p-1.5">
+              {suggested.map((person) => (
+                <li
+                  key={person.id}
+                  id={`name-${person.id}`}
+                  role="option"
+                  aria-selected={person === chosen}
+                  // Keeps the cursor in the message.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pick(person)}
+                  className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 font-semibold hover:bg-curb aria-selected:bg-curb"
+                >
+                  <Face name={person.nickname} className="size-7 shrink-0" />
+                  <span className="truncate">{person.nickname}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="flex items-end gap-2">
             <button
               type="button"
@@ -315,15 +414,22 @@ export function ChatPanel({
             <textarea
               ref={box}
               value={draft}
-              onChange={(event) => write(event.target.value)}
+              onChange={({ target }) => {
+                write(target.value);
+                follow(target.value, target.selectionStart);
+              }}
               onSelect={({ currentTarget }) => {
                 caret.current = [currentTarget.selectionStart, currentTarget.selectionEnd];
+                follow(currentTarget.value, currentTarget.selectionStart);
               }}
               onKeyDown={onKeyDown}
               maxLength={LONGEST}
               rows={1}
               dir="auto"
               aria-label="Message"
+              aria-autocomplete="list"
+              aria-controls={chosen && "names"}
+              aria-activedescendant={chosen && `name-${chosen.id}`}
               placeholder="Write a message"
               className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-line bg-paper px-3.5 py-2.5 placeholder:text-muted"
             />

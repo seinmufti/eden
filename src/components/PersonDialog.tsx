@@ -22,6 +22,7 @@ export function PersonDialog({
   blocked,
   friendship,
   onFriend,
+  onMention,
   onBlockedChange,
   onClose,
 }: {
@@ -32,6 +33,8 @@ export function PersonDialog({
   friendship: "none" | "sent" | "asked" | "friends" | null;
   /** Sends or accepts a friend request. Returns what went wrong, or null. */
   onFriend: () => Promise<string | null>;
+  /** Left out where they can't be mentioned. */
+  onMention?: () => void;
   onBlockedChange: (blocked: boolean) => void;
   onClose: () => void;
 }) {
@@ -113,6 +116,17 @@ export function PersonDialog({
             )}
             {friendship === "sent" && <p role="status">Friend request sent.</p>}
             {friendship === "friends" && <p role="status">You&apos;re friends.</p>}
+            {!blocked && onMention && (
+              <button
+                className={quiet}
+                onClick={() => {
+                  onClose();
+                  onMention();
+                }}
+              >
+                Mention
+              </button>
+            )}
             <button className={blocked ? strong : quiet} disabled={busy} onClick={toggleBlock}>
               {blocked ? "Unblock" : "Block"}
             </button>
