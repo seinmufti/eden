@@ -106,7 +106,7 @@ test("feedback is kept for the admin page", async ({ guest }) => {
 
   const warden = await guest("Feedback Warden");
   await sql("update profiles set is_admin = true where nickname = 'Feedback Warden'");
-  await warden.goto("/admin");
+  await warden.goto("/admin/feedback");
   await expect(warden.getByText(text)).toBeVisible();
 });
 
@@ -162,7 +162,7 @@ test("voice stays out of sight until it is set up", async ({ guest }) => {
 
 test("messages can be liked with the heart or a double click", async ({ guest }) => {
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
-  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls|Game Table/ }).first().click();
+  for (const page of [ash, birch]) await page.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Night Owls|Gaming/ }).first().click();
   const text = `Like me ${Date.now()}`;
   await say(ash, text);
   const row = (page: Page) => page.getByText(text, { exact: true }).locator("..");

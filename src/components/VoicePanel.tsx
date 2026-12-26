@@ -4,7 +4,7 @@ import type { LocalAudioTrack, Room } from "livekit-client";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
-import { callOptions, loadKrisp, MicProcessor, micSettings, onMicChange } from "@/lib/mic";
+import { callOptions, loadKrisp, micProblem, MicProcessor, micSettings, onMicChange } from "@/lib/mic";
 import { watchTalking } from "@/lib/talking";
 import type { Person } from "@/lib/types";
 import { Face } from "./Faces";
@@ -13,11 +13,6 @@ import { MicSettings } from "./MicSettings";
 import { VoiceStage, type Speaker } from "./VoiceStage";
 
 type State = "off" | "connecting" | "on" | "reconnecting";
-
-const micProblem = (error: unknown) =>
-  error instanceof DOMException && error.name === "NotAllowedError"
-    ? "Your browser is blocking the microphone. Allow it in the address bar, then try again."
-    : "We couldn't use your microphone. Check that it's plugged in and not in use.";
 
 const ownTrack = (room: Room | null) =>
   [...(room?.localParticipant.audioTrackPublications.values() ?? [])][0]?.audioTrack as LocalAudioTrack | undefined;

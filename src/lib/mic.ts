@@ -86,6 +86,18 @@ export const captureOptions = (settings: MicSettings, withKrisp = false) => ({
   sampleRate: { ideal: 48_000 },
 });
 
+/** Asks for the microphone if needed, and fails if it can't be used. Nothing is recorded. */
+export async function tryMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: captureOptions(micSettings()) });
+  for (const track of stream.getTracks()) track.stop();
+}
+
+/** What to tell someone whose microphone didn't start. */
+export const micProblem = (error: unknown) =>
+  error instanceof DOMException && error.name === "NotAllowedError"
+    ? "Your browser is blocking the microphone. Allow it in the address bar, then try again."
+    : "We couldn't use your microphone. Check that it's plugged in and not in use.";
+
 /** The same, once it is known whether Krisp can run here. */
 export const callOptions = async () => captureOptions(micSettings(), Boolean(await loadKrisp()));
 

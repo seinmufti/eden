@@ -118,7 +118,7 @@ async function HomeContent() {
           <span className="min-w-0 truncate max-[25rem]:hidden">Hi, {status.nickname}.</span>
           {status.is_admin && (
             <Link href="/admin" className="shrink-0 text-base underline">
-              Review reports
+              Admin
             </Link>
           )}
           <Feedback />

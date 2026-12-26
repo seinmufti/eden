@@ -2,7 +2,7 @@ import type { MatchChat } from "./types";
 
 export const length = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
-const when = (iso: string) =>
+export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Baghdad" });
 
 export const chatTitle = ({ people, messages }: MatchChat) =>
@@ -20,7 +20,7 @@ export function chatReport(chats: MatchChat[]) {
     text: [
       `${count} since the last report, ${written.length} with messages.`,
       ...written.map((chat) =>
-        [chatTitle(chat), chatDetails(chat), "", ...chat.messages.map(({ author_name, body }) => `${author_name}: ${body}`)].join("\n"),
+        [chatTitle(chat), chatDetails(chat), "", ...chat.messages.map(({ author_name, body }) => `${author_name}: ${body}`), "", ...(chat.ending ? [chat.ending] : []), "Conversation ended"].join("\n"),
       ),
     ].join("\n\n----------\n\n"),
   };

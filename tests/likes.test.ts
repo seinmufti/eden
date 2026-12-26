@@ -35,7 +35,7 @@ it("is only for other people's messages, in a room you are in, while it lasts", 
   const { id } = await call<{ id: number }>(a, "send_message", room, "hello");
   await expect(call(a, "like_message", room, id, true)).rejects.toThrow("not_found");
   await expect(call(outsider, "like_message", room, id, true)).rejects.toThrow("not_member");
-  const elsewhere = await roomNamed("Game Table");
+  const elsewhere = await roomNamed("Gaming");
   await call(outsider, "join_room", elsewhere);
   await expect(call(outsider, "like_message", elsewhere, id, true)).rejects.toThrow("not_found");
   await call(a, "leave_room", room);

@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/base-path";
 import { call, callOnClose } from "@/lib/call";
 import { explain } from "@/lib/errors";
-import { captureOptions, micSettings } from "@/lib/mic";
+import { tryMic } from "@/lib/mic";
 import { every } from "@/lib/ticker";
 import type { MatchMode } from "@/lib/types";
 import { Face } from "./Faces";
@@ -92,8 +92,7 @@ export function Meet({
     // Ask now, so nobody is matched while the browser is still asking.
     const ask = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: captureOptions(micSettings()) });
-        for (const track of stream.getTracks()) track.stop();
+        await tryMic();
         if (!stopped) setStage({ at: "waiting" });
       } catch {
         if (!stopped) setStage({ at: "refused" });
