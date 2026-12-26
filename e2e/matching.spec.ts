@@ -106,18 +106,23 @@ test("an admin watches the active chats", async ({ guest }) => {
 
   // A new chat waits, and an ended one holds its place.
   await sql("with a as (insert into rooms (kind, match_mode) values ('match', 'text') returning id) insert into messages (room_id, author_name, body) select id, 'Hazel', 'fresh one' from a");
-  await expect(watcher.getByText("1 new chat")).toBeVisible();
+  await sql("with a as (insert into rooms (kind, match_mode) values ('match', 'text') returning id) insert into messages (room_id, author_name, body) select id, 'Hazel', 'fresh long ' || n from a, generate_series(1, 40) n");
+  await expect(watcher.getByText("2 new chats")).toBeVisible();
   await expect(active.getByText("fresh one")).toHaveCount(0);
   await birch.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(watcher.getByText("1 new chat, 1 ended chat")).toBeVisible();
+  await expect(watcher.getByText("2 new chats, 1 ended chat")).toBeVisible();
   await expect(active.getByText("Conversation ended, now in the archive")).toBeVisible();
   await expect(active.getByText("one more")).toHaveCount(1);
   await watcher.screenshot({ path: "test-results/active-chats.png", fullPage: true });
   await watcher.getByRole("button", { name: "Show" }).click();
   await expect(active.getByText("fresh one")).toBeVisible();
   await expect(active.getByText("Ash and Juniper")).toHaveCount(0);
+  const sizes = await active.getByRole("region").evaluateAll((cards) => cards.map((card) => `${card.clientWidth}x${card.clientHeight}`));
+  expect(sizes).toHaveLength(2);
+  expect(new Set(sizes).size).toBe(1); // One message or forty.
+  await watcher.screenshot({ path: "test-results/same-size.png" });
   await expect(watcher.getByRole("button", { name: "Show" })).toHaveCount(0);
-  await sql("delete from rooms where id in (select room_id from messages where body = 'fresh one')");
+  await sql("delete from rooms where id in (select room_id from messages where body like 'fresh %')");
 
   // More than a page of older ones.
   await sql("update upkeep set review_from = now() - interval '1 day'");

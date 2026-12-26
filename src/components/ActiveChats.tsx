@@ -44,8 +44,8 @@ export function ActiveChats({ at, chats }: { at: number; chats: MatchChat[] }) {
                 </>
               )}
             </p>
-            {/* As tall as it will ever be, so nothing below it moves. */}
-            <div className="h-80">
+            {/* Every card is the same size, however much is written. */}
+            <div className="h-[28rem]">
               <Transcript chat={latest} />
             </div>
           </Panel>

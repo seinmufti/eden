@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="min-w-0 overflow-hidden rounded-lg border border-curb bg-paper">
-      <h2 className="border-b border-curb px-4 py-2.5 font-semibold break-words">{title}</h2>
+      <h2 title={title} className="truncate border-b border-curb px-4 py-2.5 font-semibold">{title}</h2>
       {children}
     </section>
   );
