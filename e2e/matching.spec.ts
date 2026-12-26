@@ -124,11 +124,12 @@ test("a quiet bot keeps someone company, once, until a real person turns up", as
   test.setTimeout(100_000);
   const [ash, birch] = [await guest("Ash"), await guest("Birch")];
   const searching = ash.getByRole("heading", { name: "Looking for someone…" });
-  const bot = ash.getByRole("heading", { name: "Quiet dude bot" });
+  const bot = ash.getByRole("heading", { name: "Quiet dude" });
   await ash.setViewportSize({ width: 375, height: 667 });
   await lookForText(ash);
   await expect(searching).toBeVisible();
   await expect(bot).toBeVisible();
+  await expect(ash.getByText("Still looking for someone…")).toBeVisible();
   await say(ash, "anyone there?");
   await expect(ash.getByText("anyone there?")).toBeVisible();
   await ash.screenshot({ path: "test-results/quiet-dude.png" });
@@ -172,6 +173,7 @@ test("a guest who makes a friend in a match can register without leaving it", as
   const opened = dill.waitForEvent("popup");
   await dill.getByRole("link", { name: "Create account" }).click();
   const register = await opened;
+  await register.waitForLoadState("networkidle"); // Its buttons only work once the page has loaded.
   await enterCode(register, unique("dill"));
   const name = newName("dill");
   await register.getByLabel("Username").fill(name);

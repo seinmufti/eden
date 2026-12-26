@@ -47,11 +47,11 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         has: [{ type: "host", value: "www.stroll.chat" }],
         destination: "https://stroll.chat/:path*",
-        permanent: false,
+        permanent: true,
       },
       // Links from when it was nordlyssolutions.com/stroll, and /eden before that.
       // The Nordlys site still passes both paths here.
-      { source: "/:old(stroll|eden)/:path*", destination: "https://stroll.chat/:path*", permanent: false },
+      { source: "/:old(stroll|eden)/:path*", destination: "https://stroll.chat/:path*", permanent: true },
     ];
   },
   async headers() {

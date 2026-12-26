@@ -61,6 +61,9 @@ export type VisitDay = {
   wrote: number;
 };
 
+/** The visits from Facebook and Instagram that began on one day in one country, such as "PH". */
+export type CountryDay = Omit<VisitDay, "from_meta"> & { country: string; came_back: number };
+
 /** One 1-on-1 chat, for admins. `seconds` is null while it goes on. */
 export type MatchChat = {
   id: string;

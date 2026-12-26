@@ -5,8 +5,13 @@ import { NumbersTable } from "@/components/NumbersTable";
 import { ReportCard } from "@/components/ReportCard";
 import { chatDetails, chatTitle, length } from "@/lib/chat-report";
 import { callAs } from "@/lib/db";
-import type { MatchChat, MatchDay, Report, VisitDay } from "@/lib/types";
+import { HIDDEN } from "@/lib/site";
+import type { CountryDay, MatchChat, MatchDay, Report, VisitDay } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
+
+export const metadata = HIDDEN;
+
+const countryName = new Intl.DisplayNames("en", { type: "region" });
 
 type Search = Promise<{ chats?: string | string[] }>;
 
@@ -22,10 +27,11 @@ async function Reports({ search }: { search: Search }) {
   const { id, status } = await requireVisitor();
   if (!status.is_admin) notFound();
   const wanted = String((await search).chats ?? "").trim();
-  const [reports, feedback, visits, matches, chats] = await Promise.all([
+  const [reports, feedback, visits, countries, matches, chats] = await Promise.all([
     callAs<Report[]>(id, "open_reports"),
     callAs<{ id: number; author_name: string; body: string }[]>(id, "recent_feedback"),
     callAs<VisitDay[]>(id, "recent_visits"),
+    callAs<CountryDay[]>(id, "recent_countries"),
     callAs<MatchDay[]>(id, "recent_matches"),
     callAs<MatchChat[]>(id, "search_chats", wanted),
   ]);
@@ -109,6 +115,21 @@ async function Reports({ search }: { search: Search }) {
           row.joined,
           row.matched,
           row.wrote,
+        ])}
+      />
+      <NumbersTable
+        title="Instagram/Facebook by country"
+        empty="Nobody yet."
+        columns={["Day", "Country", "Visited", "Entered", "Joined a group", "Got matched", "Wrote", "Came back"]}
+        rows={countries.map((row) => [
+          row.day,
+          countryName.of(row.country) ?? row.country,
+          row.visits,
+          row.entered,
+          row.joined,
+          row.matched,
+          row.wrote,
+          row.came_back,
         ])}
       />
       <NumbersTable

@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Overpass } from "next/font/google";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 // Drawn from American road signs.
 const overpass = Overpass({ variable: "--font-overpass", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: "Stroll",
   description: "Bump into someone new. Rooms and random one-to-one chats.",
 };

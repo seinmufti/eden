@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
 import { DictionaryEntry } from "./DictionaryEntry";
 import { Wordmark } from "./Faces";
+import { GuideLinks } from "./GuidePage";
 import { Passersby } from "./Passersby";
 
 /** The look of the pages where people come in: Stroll on one side, a form on the other. */
@@ -19,10 +20,11 @@ export function Front({ children }: { children: ReactNode }) {
         </div>
         <Passersby seed={seed} />
       </div>
-      <div className="flex items-center justify-center px-5 py-6 short:py-3 sm:px-8">
+      <div className="flex flex-col items-center justify-center gap-5 px-5 py-6 short:py-3 sm:px-8">
         <div className="w-full max-w-md rounded-2xl bg-paper p-5 sm:p-8 short:sm:p-5">
           {children}
         </div>
+        <GuideLinks className="justify-center" />
       </div>
     </main>
   );

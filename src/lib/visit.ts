@@ -13,9 +13,9 @@ async function savedVisit() {
 }
 
 /** The cookie keeps one person from counting twice in a day. */
-export async function countVisit(fromMeta: boolean) {
+export async function countVisit(fromMeta: boolean, country: string | null) {
   const id = (await savedVisit()) ?? randomUUID();
-  await callAs(null, "count_visit", id, fromMeta);
+  await callAs(null, "count_visit", id, fromMeta, country && /^[A-Z]{2}$/.test(country) ? country : null);
   (await cookies()).set(COOKIE, id, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

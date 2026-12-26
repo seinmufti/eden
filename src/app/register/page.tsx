@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import { Entrance } from "@/components/Entrance";
 import { Front } from "@/components/Front";
 import { emailIsSetUp } from "@/lib/email";
+import { HIDDEN } from "@/lib/site";
 import { requireVisitor } from "@/lib/visitor";
+
+export const metadata = HIDDEN;
 
 export default function RegisterPage() {
   return (

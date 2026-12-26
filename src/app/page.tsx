@@ -14,8 +14,26 @@ import { callAs } from "@/lib/db";
 import { accountsFor, emailIsSetUp } from "@/lib/email";
 import { missingEnv } from "@/lib/env";
 import { voiceIsSetUp } from "@/lib/livekit";
+import { jsonLd, pageMetadata, SITE } from "@/lib/site";
 import type { Person, RoomSummary } from "@/lib/types";
 import { getVisitor } from "@/lib/visitor";
+
+export const metadata = pageMetadata(
+  "/",
+  "Stroll: talk to strangers by voice or text chat, free",
+  "Meet someone new in seconds. Free random voice chat and text chat with strangers, plus group rooms. No sign-up, no download: pick a nickname and go.",
+);
+
+const ABOUT = {
+  "@type": "WebApplication",
+  name: "Stroll",
+  url: SITE,
+  description: "Random voice and text chat with strangers, and group rooms.",
+  applicationCategory: "SocialNetworkingApplication",
+  operatingSystem: "Any",
+  browserRequirements: "A modern web browser",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -77,6 +95,7 @@ async function HomeContent() {
   if (!visitor || !status) {
     return (
       <Front>
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(ABOUT)} />
         <CountVisit />
         <Entrance email={emailIsSetUp()} />
       </Front>

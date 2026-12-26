@@ -32,6 +32,24 @@ it("follows a visit from the front page to a chat, once per visit", async () => 
   expect((await visit(id)).matched_at).toBeTruthy();
 });
 
+it("compares countries by visits from Facebook and Instagram, and who came back", async () => {
+  const admin = await newGuest("Warden");
+  await expect(call(admin, "recent_countries")).rejects.toThrow();
+  await pool.query("update profiles set is_admin = true where id = $1", [admin]);
+  const [stayed, left, elsewhere] = [randomUUID(), randomUUID(), randomUUID()];
+  await call(null, "count_visit", stayed, true, "PH");
+  await call(null, "count_visit", left, true, "PH");
+  await call(null, "count_visit", elsewhere, false, "PH");
+  const guest = await newGuest("Ash");
+  await call(null, "visit_entered", stayed, guest);
+  const philippines = async () =>
+    (await call<{ country: string }[]>(admin, "recent_countries")).filter(({ country }) => country === "PH");
+  expect(await philippines()).toMatchObject([{ visits: 2, entered: 1, matched: 0, came_back: 0 }]);
+  await pool.query("update visits set entered_at = now() - interval '13 hours' where id = $1", [stayed]);
+  await pool.query("update profiles set last_seen = now() where id = $1", [guest]);
+  expect(await philippines()).toMatchObject([{ visits: 2, entered: 1, came_back: 1 }]);
+});
+
 it("shows the counts to moderators only, and forgets old visits", async () => {
   const admin = await newGuest("Warden");
   await expect(call(admin, "recent_visits")).rejects.toThrow();

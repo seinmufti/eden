@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import { Meet } from "@/components/Meet";
 import { accountsFor } from "@/lib/email";
 import { voiceIsSetUp } from "@/lib/livekit";
+import { HIDDEN } from "@/lib/site";
 import { requireVisitor } from "@/lib/visitor";
+
+export const metadata = HIDDEN;
 
 type Props = { searchParams: Promise<{ by?: string | string[] }> };
 

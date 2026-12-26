@@ -4,8 +4,11 @@ import { TopicRoom } from "@/components/TopicRoom";
 import { callAs } from "@/lib/db";
 import { accountsFor } from "@/lib/email";
 import { voiceIsSetUp } from "@/lib/livekit";
+import { HIDDEN } from "@/lib/site";
 import type { RoomSummary } from "@/lib/types";
 import { requireVisitor } from "@/lib/visitor";
+
+export const metadata = HIDDEN;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
