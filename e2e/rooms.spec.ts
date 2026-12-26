@@ -352,9 +352,9 @@ test("guests are told now and then that an account keeps their friends", async (
   await expect(tip.getByRole("link", { name: "create an account" })).toHaveAttribute("href", "/register");
   await say(ash, "Anyone here?");
   await expect(chat.getByText("Anyone here?")).toBeVisible();
+  await ash.waitForTimeout(3_000); // Until the message is saved, which draws it again.
   const tipIsLast = async () => (await tip.boundingBox())!.y > (await chat.getByText("Anyone here?").boundingBox())!.y;
   expect(await tipIsLast()).toBe(false);
-  await ash.waitForTimeout(3_000); // Until the message is saved.
   await ash.clock.fastForward("10:00");
   await expect.poll(tipIsLast).toBe(true);
   await expect(tip).toHaveCount(1);
