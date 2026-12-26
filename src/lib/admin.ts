@@ -16,10 +16,10 @@ export const requireAdmin = cache(async () => {
 export const activeChats = cache(async () => callAs<MatchChat[]>(await requireAdmin(), "active_chats"));
 export const openReports = cache(async () => callAs<Report[]>(await requireAdmin(), "open_reports"));
 
-/** What's going on, in numbers, so an open admin page can say when there's something new. */
+/** What's going on, so an open admin page can say when there's something new. */
 export const newsFrom = (at: number, chats: MatchChat[], reports: Report[]): AdminNews => ({
   at,
-  chats: Object.fromEntries(chats.map((chat) => [chat.id, chat.messages.length])),
+  chats,
   reports: reports.map((report) => report.id),
 });
 

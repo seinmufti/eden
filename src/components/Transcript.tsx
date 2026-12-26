@@ -1,11 +1,11 @@
 import type { MatchChat } from "@/lib/types";
 import { Empty } from "./Panel";
 
-/** What was written in a 1-on-1 chat, and how it ended. An active one stays scrolled to its newest message. */
+/** What was written in a 1-on-1 chat, and how it ended. An active one fills its box and stays scrolled to its newest message. */
 export function Transcript({ chat }: { chat: MatchChat }) {
   const ended = chat.seconds !== null;
   return (
-    <div className={`flex max-h-[60svh] overflow-y-auto ${ended ? "flex-col" : "flex-col-reverse"}`}>
+    <div className={`flex overflow-y-auto ${ended ? "max-h-[60svh] flex-col" : "h-full flex-col-reverse"}`}>
       {chat.messages.length === 0 ? (
         <Empty>Nothing written.</Empty>
       ) : (

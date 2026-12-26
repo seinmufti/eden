@@ -87,5 +87,5 @@ export type MatchDay = {
   both_wrote: number;
 };
 
-/** How many messages each active chat has, by its id, and which reports are open. `at` is when it was asked for. */
-export type AdminNews = { at: number; chats: Record<string, number>; reports: Report["id"][] };
+/** The active chats, and which reports are open. `at` is when it was asked for. */
+export type AdminNews = { at: number; chats: MatchChat[]; reports: Report["id"][] };

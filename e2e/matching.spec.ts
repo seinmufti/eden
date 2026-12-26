@@ -84,6 +84,7 @@ test("a report reaches an admin, whose ban takes effect at once", async ({ guest
 });
 
 test("an admin watches the active chats", async ({ guest }) => {
+  test.setTimeout(100_000);
   const [ash, birch, watcher] = [await guest("Ash"), await guest("Juniper"), await guest("Watcher")];
   await sql("update profiles set is_admin = true where nickname = 'Watcher'");
   await pair(ash, birch);
@@ -91,16 +92,32 @@ test("an admin watches the active chats", async ({ guest }) => {
   const active = watcher.getByRole("main");
   await expect(active.getByText("Ash and Juniper")).toBeVisible();
   await say(birch, "said while watching");
-  await expect(watcher.getByText("1 new message")).toBeVisible();
-  await expect(active.getByText("said while watching")).toHaveCount(0); // The page holds still.
-  await watcher.screenshot({ path: "test-results/admin-popup.png" });
-  await watcher.getByRole("button", { name: "Show" }).click();
-  await expect(active.getByText("said while watching")).toBeVisible();
-  await expect(watcher.getByText("1 new message")).toHaveCount(0);
-  await watcher.screenshot({ path: "test-results/active-chats.png", fullPage: true });
+  await expect(active.getByText("said while watching")).toBeVisible(); // By itself.
+
+  // Reading further up isn't disturbed by what comes in.
+  await sql("insert into messages (room_id, author_name, body) select r.id, 'Ash', 'line ' || n from rooms r, generate_series(1, 40) n where r.kind = 'match' and r.ended_at is null");
+  await expect(active.getByText("line 40")).toBeInViewport();
+  await active.getByText(/line 10$/).scrollIntoViewIfNeeded();
+  const place = async () => Math.round((await active.getByText(/line 10$/).boundingBox())!.y);
+  const before = await place();
+  await say(birch, "one more");
+  await expect(active.getByText("one more")).toHaveCount(1);
+  expect(Math.abs((await place()) - before)).toBeLessThan(3);
+
+  // A new chat waits, and an ended one holds its place.
+  await sql("with a as (insert into rooms (kind, match_mode) values ('match', 'text') returning id) insert into messages (room_id, author_name, body) select id, 'Hazel', 'fresh one' from a");
+  await expect(watcher.getByText("1 new chat")).toBeVisible();
+  await expect(active.getByText("fresh one")).toHaveCount(0);
   await birch.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(watcher.getByRole("link", { name: "Active chats", exact: true })).toBeVisible(); // Its count is gone.
-  await expect(active.getByText("Nobody is chatting right now.")).toBeVisible();
+  await expect(watcher.getByText("1 new chat, 1 ended chat")).toBeVisible();
+  await expect(active.getByText("Conversation ended, now in the archive")).toBeVisible();
+  await expect(active.getByText("one more")).toHaveCount(1);
+  await watcher.screenshot({ path: "test-results/active-chats.png", fullPage: true });
+  await watcher.getByRole("button", { name: "Show" }).click();
+  await expect(active.getByText("fresh one")).toBeVisible();
+  await expect(active.getByText("Ash and Juniper")).toHaveCount(0);
+  await expect(watcher.getByRole("button", { name: "Show" })).toHaveCount(0);
+  await sql("delete from rooms where id in (select room_id from messages where body = 'fresh one')");
 
   // More than a page of older ones.
   await sql("update upkeep set review_from = now() - interval '1 day'");

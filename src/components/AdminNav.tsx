@@ -6,10 +6,10 @@ import { useNews } from "./AdminNews";
 
 export function AdminNav() {
   const path = usePathname();
-  const news = useNews();
+  const { news } = useNews();
   const pages = [
     { href: "/admin", name: "Overview", count: 0 },
-    { href: "/admin/active", name: "Active chats", count: Object.keys(news.chats).length, color: "bg-mint" },
+    { href: "/admin/active", name: "Active chats", count: news.chats.length, color: "bg-mint" },
     { href: "/admin/archive", name: "Archive", count: 0 },
     { href: "/admin/reports", name: "Reports", count: news.reports.length, color: "bg-pink" },
     { href: "/admin/feedback", name: "Feedback", count: 0 },

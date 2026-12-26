@@ -123,6 +123,30 @@ test("a voice match connects by itself and hangs up on Next", async ({ guest }) 
   await expect.poll(() => birch.locator("audio").count()).toBe(0);
 });
 
+test("nobody gets into a topic room until their microphone works", async ({ guest }) => {
+  const [ash, birch] = [await guest("Ash"), await guest("Birch")];
+  await birch.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
+  await expect(birch.getByText("Just you here")).toBeVisible();
+  await ash.evaluate(() => {
+    const devices = navigator.mediaDevices as MediaDevices & { real?: MediaDevices["getUserMedia"] };
+    devices.real = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+  });
+  await ash.getByRole("region", { name: "Rooms" }).getByRole("link", { name: /Greenhouse/ }).click();
+  await expect(ash.getByRole("heading", { name: /Turn on your mic to join/ })).toBeVisible();
+  await expect(ash.getByText(/Your browser is blocking the microphone/)).toBeVisible();
+  await ash.screenshot({ path: "test-results/mic-needed.png" });
+  await birch.waitForTimeout(3_000);
+  await expect(birch.getByText("Just you here")).toBeVisible(); // Ash isn't in the room.
+  await ash.evaluate(() => {
+    const devices = navigator.mediaDevices as MediaDevices & { real?: MediaDevices["getUserMedia"] };
+    devices.getUserMedia = devices.real!;
+  });
+  await ash.getByRole("button", { name: "Try again" }).click();
+  await expect(ash.getByRole("button", { name: "Mute", exact: true })).toBeVisible();
+  await expect(birch.getByText("2 here")).toBeVisible();
+});
+
 test("without a microphone, voice offers text instead", async ({ guest }) => {
   const ash = await guest("Ash");
   await ash.evaluate(() => {
